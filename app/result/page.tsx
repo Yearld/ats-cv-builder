@@ -26,6 +26,8 @@ export default function ResultPage() {
   const [lang, setLang] = useState<Lang>('en');
   const resultKey = useRef('');
   const [hasEdits, setHasEdits] = useState(false);
+  const [sourceText, setSourceText] = useState('');
+  const [compareOpen, setCompareOpen] = useState(false);
 
   useEffect(() => {
     const stored = sessionStorage.getItem('pipelineResult');
@@ -41,6 +43,7 @@ export default function ResultPage() {
     // Результаты, сохранённые до появления блока контактов, его не содержат
     resume.contacts = resume.contacts ? normalizeContacts(resume.contacts) : emptyContacts();
     setEditableResume(resume);
+    setSourceText(readJSON<{ text: string }>(SOURCE_KEY)?.text ?? '');
     const l = detectLang(sessionStorage.getItem('lang') || localStorage.getItem('lang'), navigator.languages);
     setLang(l);
     document.documentElement.lang = l;
@@ -355,6 +358,18 @@ export default function ResultPage() {
                     </ul>
                   </div>
                 )}
+                {sourceText.trim() && (
+                  <div className="mb-4">
+                    <button type="button" data-testid="compare-toggle" aria-expanded={compareOpen}
+                      onClick={() => setCompareOpen(o => !o)}
+                      className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-800 hover:bg-gray-100">
+                      {compareOpen ? tr.compareHide : tr.compareShow}
+                    </button>
+                    {compareOpen && (
+                      <CompareView original={sourceText} current={resumeToPlainText(editableResume, lang)} tr={tr} />
+                    )}
+                  </div>
+                )}
                 <ResumeEditor resume={editableResume} onChange={editResume} tr={tr} />
               </div>
             )}
@@ -396,6 +411,49 @@ export default function ResultPage() {
       <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} lang={lang} onShowTutorial={() => setShowTutorial(true)} />
       {showTutorial && <Tutorial onClose={() => setShowTutorial(false)} lang={lang} />}
     </>
+  );
+}
+
+// Слова и числа (буквы любых алфавитов и цифры): RegExp через конструктор — флаг «u» недоступен литералам при target es5
+const WORD_RE = new RegExp('[\\p{L}\\p{N}]+', 'gu');
+
+/**
+ * Сравнение «было → стало» (R1-14): исходный текст резюме и текущая версия (с правками из редактора).
+ * В «стало» выделены слова и числа, которых не было в исходном тексте, — их стоит проверить.
+ */
+function CompareView({ original, current, tr }: { original: string; current: string; tr: Tr }) {
+  const known = useMemo(() => new Set((original.match(WORD_RE) ?? []).map(w => w.toLowerCase())), [original]);
+  const parts = useMemo(() => {
+    const out: { text: string; added: boolean }[] = [];
+    let last = 0;
+    for (const m of Array.from(current.matchAll(WORD_RE))) {
+      const i = m.index ?? 0;
+      if (i > last) out.push({ text: current.slice(last, i), added: false });
+      out.push({ text: m[0], added: !known.has(m[0].toLowerCase()) });
+      last = i + m[0].length;
+    }
+    if (last < current.length) out.push({ text: current.slice(last), added: false });
+    return out;
+  }, [current, known]);
+  const boxCls = 'max-h-[28rem] overflow-auto whitespace-pre-wrap break-words rounded-xl border border-gray-200 bg-gray-50 p-3 text-sm text-gray-900';
+  return (
+    <div data-testid="compare-view" className="mt-3">
+      <p className="mb-3 text-sm text-gray-700">{tr.compareLegend}</p>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="min-w-0">
+          <h3 className="mb-2 text-sm font-semibold text-gray-800">{tr.compareBefore}</h3>
+          <div data-testid="compare-original" className={boxCls}>{original}</div>
+        </div>
+        <div className="min-w-0">
+          <h3 className="mb-2 text-sm font-semibold text-gray-800">{tr.compareAfter}</h3>
+          <div data-testid="compare-optimized" className={boxCls}>
+            {parts.map((p, i) => (p.added
+              ? <mark key={i} data-testid="compare-added" className="rounded bg-yellow-200 px-0.5 text-gray-900">{p.text}</mark>
+              : <span key={i}>{p.text}</span>))}
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
 

@@ -158,6 +158,12 @@ export const t = {
     remove: "Remove",
     removedNotice: "Entry removed.",
     undo: "Undo",
+    // R1-14: сравнение с исходным резюме
+    compareShow: "Compare with your original resume",
+    compareHide: "Hide comparison",
+    compareBefore: "Before: your resume",
+    compareAfter: "After: for this job (with your edits)",
+    compareLegend: "Words and numbers that were not in your original resume are highlighted in yellow. Check that the facts are correct.",
   },
   es: {
     appName: 'ATS CV Builder',
@@ -302,6 +308,11 @@ export const t = {
     remove: "Eliminar",
     removedNotice: "Entrada eliminada.",
     undo: "Deshacer",
+    compareShow: "Comparar con tu currículum original",
+    compareHide: "Ocultar comparación",
+    compareBefore: "Antes: tu currículum",
+    compareAfter: "Después: para esta oferta (con tus cambios)",
+    compareLegend: "Las palabras y números que no estaban en tu currículum original aparecen en amarillo. Comprueba que los datos sean correctos.",
   },
   fr: {
     appName: 'ATS CV Builder',
@@ -446,6 +457,11 @@ export const t = {
     remove: "Supprimer",
     removedNotice: "Élément supprimé.",
     undo: "Annuler",
+    compareShow: "Comparer avec votre CV d'origine",
+    compareHide: "Masquer la comparaison",
+    compareBefore: "Avant : votre CV",
+    compareAfter: "Après : pour cette offre (avec vos modifications)",
+    compareLegend: "Les mots et chiffres absents de votre CV d'origine sont surlignés en jaune. Vérifiez que les faits sont exacts.",
   },
   ru: {
     appName: 'ATS CV Builder',
@@ -599,6 +615,11 @@ export const t = {
     remove: "Удалить",
     removedNotice: "Запись удалена.",
     undo: "Вернуть",
+    compareShow: "Сравнить с исходным резюме",
+    compareHide: "Скрыть сравнение",
+    compareBefore: "Было: ваше резюме",
+    compareAfter: "Стало: для этой вакансии (с вашими правками)",
+    compareLegend: "Жёлтым выделены слова и числа, которых не было в исходном резюме. Проверьте, что факты верны.",
   },
 } as const;
 

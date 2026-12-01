@@ -232,3 +232,23 @@ test('R2-01: в редакторе можно добавить и удалить
   expect(pdf.text).toContain('Наставник');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
 });
+
+test('R1-14: сравнение «было → стало» с выделением новых слов', async ({ page }) => {
+  await optimize(page, 'viktor-senior.pdf', 'senior-logistics-head-ru');
+  await page.getByTestId('tab-resume').click();
+  await page.getByTestId('contact-fullName').fill('Петренко Виктор Иванович');
+  await page.getByTestId('compare-toggle').click();
+  await expect(page.getByTestId('compare-view')).toBeVisible();
+  await expect(page.getByTestId('compare-original')).toContainText('38 000 м²');
+  await expect(page.getByTestId('compare-optimized')).toContainText('Петренко Виктор Иванович');
+  const added = await page.getByTestId('compare-added').allInnerTexts();
+  expect(added).toContain('Иванович');
+  expect(added).not.toContain('Новосибирск');
+  expect(added).not.toContain('38');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+  // после перезагрузки сравнение по-прежнему доступно (исходный текст в sessionStorage этой вкладки)
+  await page.reload();
+  await page.getByTestId('tab-resume').click();
+  await page.getByTestId('compare-toggle').click();
+  await expect(page.getByTestId('compare-original')).toContainText('Виктор Петренко');
+});
