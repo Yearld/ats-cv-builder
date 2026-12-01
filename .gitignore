@@ -11,6 +11,10 @@
 
 # next.js
 /.next/
+/.next-e2e/
+/.next-*/
+# свой tsconfig dev-сервера с NEXT_DIST_DIR (next.config.mjs, R3-08)
+/tsconfig.next-*.json
 /out/
 
 # production
@@ -34,3 +38,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# playwright
+/test-results/
+/playwright-report/
+/docs/agent-loop/runs/

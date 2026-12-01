@@ -5,6 +5,8 @@ const config: Config = {
     "./pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./components/**/*.{js,ts,jsx,tsx,mdx}",
     "./app/**/*.{js,ts,jsx,tsx,mdx}",
+    // классы цвета оценок задаются в lib/score.ts (R2-05)
+    "./lib/**/*.{ts,tsx}",
   ],
   theme: {
     extend: {

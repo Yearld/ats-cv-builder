@@ -8,6 +8,10 @@ import {
   BorderStyle,
 } from 'docx';
 import type { OptimizedResume } from '@/types/cv';
+import { EXPORT_HEADINGS, type Lang } from './i18n';
+import {
+  cleanList, contactLine, dateRange, educationLine, experienceHeader, showSkillCategory,
+} from './resume-format';
 
 function sectionHeading(text: string): Paragraph {
   return new Paragraph({
@@ -34,54 +38,68 @@ function plain(text: string): Paragraph {
 
 export async function buildDocx(
   resume: OptimizedResume,
-  candidateName?: string
+  candidateName?: string,
+  lang: Lang = 'en',
 ): Promise<Buffer> {
+  const h = EXPORT_HEADINGS[lang] ?? EXPORT_HEADINGS.en;
   const children: Paragraph[] = [];
+  const name = (resume.contacts?.fullName || candidateName || '').trim();
+  const contacts = contactLine(resume.contacts);
 
-  if (candidateName) {
+  if (name) {
     children.push(
       new Paragraph({
-        children: [new TextRun({ text: candidateName, bold: true, size: 36 })],
+        children: [new TextRun({ text: name, bold: true, size: 36 })],
         alignment: AlignmentType.LEFT,
+        spacing: { after: contacts ? 40 : 120 },
+      })
+    );
+  }
+  if (contacts) {
+    children.push(
+      new Paragraph({
+        children: [new TextRun({ text: contacts, color: '333333' })],
         spacing: { after: 120 },
       })
     );
   }
 
-  // Professional Summary
   if (resume.professionalSummary) {
-    children.push(sectionHeading('Professional Summary'));
+    children.push(sectionHeading(h.summary));
     children.push(plain(resume.professionalSummary));
   }
 
-  // Experience
-  if (resume.experience.length > 0) {
-    children.push(sectionHeading('Experience'));
-    for (const exp of resume.experience) {
+  const experience = resume.experience ?? [];
+  if (experience.length > 0) {
+    children.push(sectionHeading(h.experience));
+    for (const exp of experience) {
+      const dates = dateRange(exp.startDate, exp.endDate);
       children.push(
         new Paragraph({
           children: [
-            new TextRun({ text: `${exp.title} — ${exp.company}`, bold: true }),
-            new TextRun({ text: `   ${exp.startDate} – ${exp.endDate}`, color: '555555' }),
+            new TextRun({ text: experienceHeader(exp), bold: true }),
+            ...(dates ? [new TextRun({ text: `   ${dates}`, color: '555555' })] : []),
           ],
           spacing: { before: 120, after: 40 },
         })
       );
-      for (const b of exp.bullets) {
+      for (const b of cleanList(exp.bullets)) {
         children.push(bullet(b));
       }
     }
   }
 
-  // Skills
-  if (resume.skills.length > 0) {
-    children.push(sectionHeading('Skills'));
-    for (const group of resume.skills) {
+  const skills = (resume.skills ?? []).filter(g => cleanList(g.skills).length > 0);
+  if (skills.length > 0) {
+    children.push(sectionHeading(h.skills));
+    for (const group of skills) {
       children.push(
         new Paragraph({
           children: [
-            new TextRun({ text: `${group.category}: `, bold: true }),
-            new TextRun({ text: group.skills.join(', ') }),
+            ...(showSkillCategory(group.category, lang)
+              ? [new TextRun({ text: `${group.category.trim()}: `, bold: true })]
+              : []),
+            new TextRun({ text: cleanList(group.skills).join(', ') }),
           ],
           spacing: { after: 60 },
         })
@@ -89,15 +107,15 @@ export async function buildDocx(
     }
   }
 
-  // Education
-  if (resume.education.length > 0) {
-    children.push(sectionHeading('Education'));
-    for (const edu of resume.education) {
+  const education = resume.education ?? [];
+  if (education.length > 0) {
+    children.push(sectionHeading(h.education));
+    for (const edu of education) {
       children.push(
         new Paragraph({
           children: [
-            new TextRun({ text: `${edu.degree} in ${edu.field} — ${edu.institution}`, bold: true }),
-            new TextRun({ text: `   ${edu.graduationDate}`, color: '555555' }),
+            new TextRun({ text: educationLine(edu), bold: true }),
+            ...(edu.graduationDate ? [new TextRun({ text: `   ${edu.graduationDate}`, color: '555555' })] : []),
           ],
           spacing: { after: 60 },
         })
@@ -105,23 +123,25 @@ export async function buildDocx(
     }
   }
 
-  // Certifications
-  if (resume.certifications.length > 0) {
-    children.push(sectionHeading('Certifications'));
-    for (const c of resume.certifications) {
+  const certifications = cleanList(resume.certifications);
+  if (certifications.length > 0) {
+    children.push(sectionHeading(h.certifications));
+    for (const c of certifications) {
       children.push(bullet(c));
     }
   }
 
-  // Languages
-  if (resume.languages.length > 0) {
-    children.push(sectionHeading('Languages'));
-    for (const l of resume.languages) {
-      children.push(plain(`${l.language}: ${l.proficiency}`));
+  const languages = (resume.languages ?? []).filter(l => (l.language ?? '').trim());
+  if (languages.length > 0) {
+    children.push(sectionHeading(h.languages));
+    for (const l of languages) {
+      children.push(plain([l.language.trim(), (l.proficiency ?? '').trim()].filter(Boolean).join(': ')));
     }
   }
 
   const doc = new Document({
+    creator: name || undefined,
+    title: name || undefined,
     sections: [{ children }],
   });
 

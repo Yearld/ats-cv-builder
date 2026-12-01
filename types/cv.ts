@@ -32,7 +32,17 @@ export interface GapAnalysis {
   opportunities: string[];
 }
 
+export interface ContactInfo {
+  fullName: string;
+  location: string;
+  phone: string;
+  email: string;
+  links: string[];
+}
+
 export interface OptimizedResume {
+  /** Имя и контакты кандидата. Необязательно: старые результаты (до круга 1) его не содержат. */
+  contacts?: ContactInfo;
   professionalSummary: string;
   experience: ExperienceEntry[];
   skills: SkillGroup[];
