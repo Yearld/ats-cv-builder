@@ -1,5 +1,6 @@
 import { callLLM, parseJSON } from './llm';
 import { isMockMode, runMockPipeline } from './mock-pipeline';
+import { normalizeContacts } from './resume-format';
 import type {
   ResumeAnalysis, JobAnalysis, GapAnalysis,
   OptimizedResume, Scores, PassingChance, PipelineResult,
@@ -65,6 +66,7 @@ ${jobDescription}
   const optimizedRaw = await callLLM(`${lang}
 Rewrite and ATS-optimize this resume for the target job. Return JSON with this exact schema:
 {
+  "contacts": {"fullName":"...","location":"...","phone":"...","email":"...","links":["..."]},
   "professionalSummary": "2-3 sentence summary",
   "experience": [{"company":"...","title":"...","startDate":"...","endDate":"...","bullets":["..."]}],
   "skills": [{"category":"...","skills":["..."]}],
@@ -75,6 +77,7 @@ Rewrite and ATS-optimize this resume for the target job. Return JSON with this e
 }
 CRITICAL RULES:
 - Use ONLY facts from the resume and additional documents below. Do NOT invent data.
+- "contacts": copy the candidate's full name, city/location, phone, e-mail and profile links (LinkedIn, Telegram, GitHub, portfolio) EXACTLY as written in the resume, without translating or reformatting them. Use "" (or [] for links) for anything that is not in the resume. Never invent contact details.
 - Naturally integrate these ATS keywords where truthfully applicable: ${jobAnalysis.atsKeywords.slice(0, 20).join(', ')}
 - If additional documents mention certifications or skills, include them.
 - Use strong action verbs. Metrics ONLY if in original resume.
@@ -86,6 +89,7 @@ TARGET JOB:
 ${jobDescription}
 `);
   const optimizedResume = parseJSON<OptimizedResume>(optimizedRaw);
+  optimizedResume.contacts = normalizeContacts(optimizedResume.contacts);
 
   const scoresRaw = await callLLM(`${lang}
 Score this optimized resume against the job description. Return JSON:

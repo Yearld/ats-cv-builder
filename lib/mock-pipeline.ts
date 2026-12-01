@@ -7,7 +7,7 @@
  * Качество реальной адаптации этой заглушкой НЕ проверяется.
  */
 import type {
-  PipelineResult, ExperienceEntry, EducationEntry, SkillGroup, LanguageEntry,
+  PipelineResult, ExperienceEntry, EducationEntry, SkillGroup, LanguageEntry, ContactInfo,
 } from '@/types/cv';
 
 export function isMockMode(): boolean {
@@ -70,6 +70,42 @@ function parseEducation(lines: string[]): EducationEntry[] {
   });
 }
 
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE = /^\+?[\d\s().-]{7,}$/;
+const LINK = /^(https?:\/\/|www\.|t\.me\/|@[\w.]+$)|(linkedin\.com|github\.com|behance\.net|hh\.ru|vk\.com)/i;
+
+/**
+ * Шапка резюме: первая строка — имя, дальше строки контактов вида
+ * «Город · +7 … · mail@… · t.me/…». Берётся только то, что есть в тексте.
+ */
+export function parseContacts(headerLines: string[]): { contacts: ContactInfo; rest: string[] } {
+  const contacts: ContactInfo = { fullName: '', location: '', phone: '', email: '', links: [] };
+  const rest: string[] = [];
+  headerLines.forEach((line, idx) => {
+    const tokens = line.split(/\s*[·|•]\s*|\s{2,}/).map(t => t.trim()).filter(Boolean);
+    const isNameLine = idx === 0 && tokens.length === 1 && !/[\d@/]/.test(line)
+      && line.split(/\s+/).length <= 4 && line.length <= 60;
+    if (isNameLine) { contacts.fullName = line; return; }
+    let used = 0;
+    const leftovers: string[] = [];
+    for (const tok of tokens) {
+      const clean = tok.replace(/^(e-?mail|тел(ефон)?|phone|почта)\s*[:.]?\s*/i, '');
+      if (!contacts.email && EMAIL.test(clean)) { contacts.email = clean; used++; }
+      else if (!contacts.phone && PHONE.test(clean) && (clean.match(/\d/g) ?? []).length >= 7) { contacts.phone = clean; used++; }
+      else if (LINK.test(clean)) { contacts.links.push(clean); used++; }
+      else leftovers.push(tok);
+    }
+    if (used > 0) {
+      // Строка контактов: оставшийся короткий фрагмент без цифр — город
+      const loc = leftovers.find(t => !/\d/.test(t) && t.length <= 40);
+      if (loc && !contacts.location) contacts.location = loc;
+    } else {
+      rest.push(line);
+    }
+  });
+  return { contacts, rest };
+}
+
 function parseList(lines: string[]): string[] {
   return lines.flatMap(l => l.split(/[,;]/)).map(s => s.trim()).filter(Boolean);
 }
@@ -125,7 +161,8 @@ export async function runMockPipeline(
   const skillList = parseList([...s.skills, ...extra.skills]);
   if (skillList.length) skills.push({ category: ru ? 'Навыки' : 'Skills', skills: skillList });
 
-  const summary = s.summary.join(' ') || s.header.slice(1).join(' ');
+  const { contacts, rest: headerRest } = parseContacts(s.header);
+  const summary = s.summary.join(' ') || headerRest.join(' ');
   const missingInfo: string[] = [];
   if (!s.summary.length) missingInfo.push(ru ? 'Нет раздела «О себе»' : 'No summary section');
   if (!s.experience.length) missingInfo.push(ru ? 'Не найден раздел «Опыт работы»' : 'No experience section found');
@@ -152,6 +189,7 @@ export async function runMockPipeline(
       weakSections: missingInfo, opportunities: [],
     },
     optimizedResume: {
+      contacts,
       professionalSummary: summary,
       experience: parseExperience(s.experience),
       skills,
