@@ -5,10 +5,23 @@ import { useRouter } from 'next/navigation';
 import Sidebar from '@/components/Sidebar';
 import Tutorial from '@/components/Tutorial';
 import { t, LANGUAGES, detectLang, type Lang } from '@/lib/i18n';
+import { wordOverlap } from '@/lib/resume-format';
 import { DRAFT_KEY, RESULT_STATE_KEYS, SOURCE_KEY, readJSON, removeKeys, writeJSON, type Draft, type ReuseChoice, type SourceData } from '@/lib/session';
 
 const MAX_EXTRA_FILES = 3;
 const ACCEPT = '.pdf,.docx,.png,.jpg,.jpeg';
+/**
+ * R2-13: примерные моменты (в секундах) смены этапов на экране ожидания. Ответ сервера один, настоящего
+ * прогресса нет: пайплайн делает 6 вызовов ИИ подряд, поэтому этапы идут по таймеру, а последний
+ * остаётся активным до ответа. На экране так и написано: «этапы показаны примерно».
+ */
+const STAGE_AT_SEC = [0, 5, 10, 16, 35];
+/** R2-11: если в поле резюме меньше этой доли слов из выбранного резюме — вставлено другое резюме. */
+const SAME_RESUME_OVERLAP = 0.5;
+
+function formatElapsed(sec: number): string {
+  return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+}
 
 export default function HomePage() {
   const router = useRouter();
@@ -31,6 +44,9 @@ export default function HomePage() {
   // R1-26: выбор «исходное резюме / версия под прошлую вакансию с правками»
   const [reuseChoice, setReuseChoice] = useState<ReuseChoice | null>(null);
   const [draftReady, setDraftReady] = useState(false);
+  // R2-13: сколько секунд идёт оптимизация
+  const [elapsed, setElapsed] = useState(0);
+  const progressRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const extraRef = useRef<HTMLInputElement>(null);
   const langRef = useRef<HTMLDivElement>(null);
@@ -99,6 +115,32 @@ export default function HomePage() {
   }
 
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
+
+  // R2-13: пока идёт оптимизация — таймер, панель этапов в поле зрения и предупреждение при закрытии вкладки
+  useEffect(() => {
+    if (!loading) return;
+    setElapsed(0);
+    const started = Date.now();
+    const timer = setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 1000);
+    progressRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => { clearInterval(timer); window.removeEventListener('beforeunload', warn); };
+  }, [loading]);
+
+  /**
+   * R2-11: поле резюме изменили вручную. Если вместо резюме, выбранного при «Под другую вакансию»,
+   * вставлено другое (большинство слов новые), прошлый выбор и прошлое «исходное» больше не относятся к делу.
+   */
+  function changeResumeText(value: string) {
+    setResumeText(value);
+    if (!value.trim()) { forgetReuse(); return; }
+    if (reuseChoice
+      && wordOverlap(value, reuseChoice.edited) < SAME_RESUME_OVERLAP
+      && wordOverlap(value, reuseChoice.original.text) < SAME_RESUME_OVERLAP) {
+      forgetReuse();
+    }
+  }
 
   function changeLang(l: Lang) {
     setLang(l);
@@ -184,6 +226,9 @@ export default function HomePage() {
       });
       const data = await res.json();
       if (data.error) { setError(data.error); return; }
+      // R2-12: имя и контакты, исправленные в редакторе прошлого результата, переходят в новый при любом выборе.
+      // ИИ контакты не адаптирует, а копирует из резюме, поэтому подстановка однозначна.
+      if (reuseChoice?.contacts && data.optimizedResume) data.optimizedResume.contacts = reuseChoice.contacts;
       try {
         const usage = JSON.parse(localStorage.getItem('usage') || '{"total":0,"used":0}');
         usage.used += 1;
@@ -258,16 +303,25 @@ export default function HomePage() {
           <h1 className="text-3xl font-bold text-gray-900 mb-2 text-center">{tr.appName}</h1>
           <p className="text-gray-600 text-center mb-4 text-base">{tr.appTagline}</p>
           {/* R1-28: короткие причины доверить резюме — только то, что действительно делает приложение */}
-          <ul data-testid="trust-points" className="mx-auto mb-8 max-w-xl space-y-1.5">
-            {tr.trustPoints.map(point => (
-              <li key={point} className="flex items-start gap-2 text-sm text-gray-700">
-                <svg className="w-4 h-4 mt-0.5 flex-shrink-0 text-green-700" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                </svg>
-                <span>{point}</span>
-              </li>
-            ))}
-          </ul>
+          {/* R2-14: короткий заголовок и одна строка пояснения; точные подробности (R2-10) — под «Подробнее» */}
+          <div data-testid="trust-points" className="mx-auto mb-8 max-w-xl">
+            <ul className="space-y-2">
+              {tr.trustTitles.map((title, i) => (
+                <li key={title} data-testid="trust-headline" className="flex items-start gap-2 text-sm text-gray-700">
+                  <svg className="w-4 h-4 mt-0.5 flex-shrink-0 text-green-700" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                  </svg>
+                  <span><strong className="font-semibold text-gray-900">{title}.</strong> {tr.trustLines[i]}</span>
+                </li>
+              ))}
+            </ul>
+            <details data-testid="trust-details" className="mt-2 ml-6 text-sm text-gray-700">
+              <summary className="cursor-pointer text-blue-700 hover:underline">{tr.trustMore}</summary>
+              <ul className="mt-2 list-disc space-y-1 pl-5">
+                {tr.trustPoints.map(point => <li key={point}>{point}</li>)}
+              </ul>
+            </details>
+          </div>
 
           <form onSubmit={handleSubmit} className="space-y-6 bg-white rounded-2xl shadow-sm border border-gray-200 p-6">
             {/* Resume */}
@@ -339,7 +393,7 @@ export default function HomePage() {
                 </div>
               )}
               {inputMode === 'text' && (
-                <textarea data-testid="resume-text" value={resumeText} onChange={e => { setResumeText(e.target.value); if (!e.target.value.trim()) forgetReuse(); }}
+                <textarea data-testid="resume-text" value={resumeText} onChange={e => changeResumeText(e.target.value)}
                   placeholder={tr.pasteResumePlaceholder} rows={8}
                   className="w-full border border-gray-300 rounded-xl p-3 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none" />
               )}
@@ -415,6 +469,36 @@ export default function HomePage() {
                 </span>
               ) : tr.optimizeBtn}
             </button>
+            {loading && (
+              <div ref={progressRef} data-testid="optimize-progress" role="status" aria-live="polite"
+                className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">
+                <p className="font-medium">{tr.loadingHint}</p>
+                <ol className="mt-3 space-y-1.5">
+                  {tr.loadingStages.map((stage, i) => {
+                    const current = STAGE_AT_SEC.filter(at => elapsed >= at).length - 1;
+                    const state = i < current ? 'done' : i === current ? 'current' : 'pending';
+                    return (
+                      <li key={stage} data-testid="optimize-stage" data-state={state} aria-current={state === 'current' ? 'step' : undefined}
+                        className={`flex items-center gap-2 ${state === 'pending' ? 'text-blue-800/70' : ''} ${state === 'current' ? 'font-semibold' : ''}`}>
+                        <span aria-hidden="true" className="inline-flex w-4 justify-center">
+                          {state === 'done' ? '✓' : state === 'current' ? (
+                            <svg className="animate-spin h-3.5 w-3.5" viewBox="0 0 24 24" fill="none">
+                              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
+                              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"/>
+                            </svg>
+                          ) : '•'}
+                        </span>
+                        {stage}
+                      </li>
+                    );
+                  })}
+                </ol>
+                <p className="mt-3 text-blue-800" aria-live="off">
+                  <span data-testid="optimize-elapsed">{tr.loadingElapsed(formatElapsed(elapsed))}</span>
+                  {' · '}{tr.loadingStagesNote}
+                </p>
+              </div>
+            )}
           </form>
         </div>
       </main>

@@ -173,3 +173,53 @@ export function fingerprint(s: string): string {
   for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
   return `${(h >>> 0).toString(36)}-${s.length}`;
 }
+
+const SIM_WORD_RE = new RegExp('[\\p{L}\\p{N}]+', 'gu');
+
+/**
+ * Доля слов текста `next`, которые встречаются в `base` (0…1). R2-11: отличить правку резюме
+ * (почти все слова остаются) от вставки другого резюме поверх (большинство слов новые).
+ */
+export function wordOverlap(next: string, base: string): number {
+  const words = (next.match(SIM_WORD_RE) ?? []).map(w => w.toLowerCase());
+  if (words.length === 0) return 1;
+  const known = new Set((base.match(SIM_WORD_RE) ?? []).map(w => w.toLowerCase()));
+  return words.filter(w => known.has(w)).length / words.length;
+}
+
+/** Контакты отличаются (после нормализации): пользователь правил блок «Имя и контакты» (R2-12). */
+export function contactsDiffer(a: Partial<ContactInfo> | null | undefined, b: Partial<ContactInfo> | null | undefined): boolean {
+  return JSON.stringify(normalizeContacts(a)) !== JSON.stringify(normalizeContacts(b));
+}
+
+/**
+ * Текст исходного резюме для колонки «Было» (R2-15, R3-05): без лишних пустых строк (двойные абзацы из DOCX)
+ * и без переносов строк, которые остались от вёрстки PDF: строка, оборванная на середине фразы, склеивается
+ * со следующей, если та начинается со строчной буквы, а оборванная строка длинная (не заголовок); перенос слова по слогам («соответ-\nствующий») убирается.
+ * Маркеры списков, заголовки и строки с заглавной буквы не трогаются.
+ */
+export function tidySourceText(text: string): string {
+  const lines = text.replace(/\r\n?/g, '\n').split('\n').map(l => l.replace(/[ \t ]+$/g, ''));
+  const out: string[] = [];
+  const lowerStart = new RegExp('^\\s*\\p{Ll}', 'u');
+  const letterBeforeHyphen = new RegExp('\\p{L}-$', 'u');
+  for (const line of lines) {
+    const prev = out.length ? out[out.length - 1] : '';
+    // короткая строка — скорее заголовок («Навыки»), а не строка, оборванная вёрсткой PDF
+    if (line.trim() && prev.trim().length >= 40 && lowerStart.test(line) && !/[.!?:;]$/.test(prev)) {
+      out[out.length - 1] = letterBeforeHyphen.test(prev)
+        ? prev.slice(0, -1) + line.trim()
+        : `${prev} ${line.trim()}`;
+      continue;
+    }
+    out.push(line);
+  }
+  return out.join('\n').replace(/\n[ \t]*(\n[ \t]*)+/g, '\n\n').trim();
+}
+
+/** Заголовки разделов, которые ставит само приложение (resumeToPlainText): в сравнении их не подсвечиваем (R2-15). */
+export const SECTION_HEADING_LINES: ReadonlySet<string> = new Set(
+  [...Object.values(EXPORT_HEADINGS).flatMap(h =>
+    [h.summary, h.experience, h.skills, h.education, h.certifications, h.languages]), 'Summary']
+    .map(s => s.toLowerCase()),
+);
