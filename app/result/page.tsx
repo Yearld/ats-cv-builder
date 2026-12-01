@@ -88,6 +88,11 @@ export default function ResultPage() {
   }
 
   const tr = t[lang];
+  const tabsRef = useRef<HTMLDivElement>(null);
+  function openTab(tab: Tab) {
+    setActiveTab(tab);
+    tabsRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
   // R1-20: буквы письменностей, которых нет в шрифте PDF (китайский, грузинский и т.п.), в PDF пропадут —
   // предупреждаем заранее и советуем DOCX (Word подставит шрифт сам)
   // R1-23: проверяем только то, что попадает в PDF (missingInfo в файл не печатается)
@@ -183,7 +188,7 @@ export default function ResultPage() {
               </button>
               <button data-testid="export-docx" onClick={() => handleExport('docx')} disabled={!!exporting}
                 className="flex-1 sm:flex-none bg-gray-800 hover:bg-gray-900 disabled:bg-gray-400 text-white text-sm font-medium px-4 py-2 rounded-lg">
-                {exporting === 'docx' ? tr.generating : 'DOCX'}
+                {exporting === 'docx' ? tr.generating : tr.wordDocx}
               </button>
               <button data-testid="new-vacancy" onClick={forAnotherVacancy}
                 className="flex-1 sm:flex-none whitespace-nowrap border border-blue-300 text-blue-800 bg-white hover:bg-blue-50 text-sm font-medium px-4 py-2 rounded-lg">
@@ -214,7 +219,7 @@ export default function ResultPage() {
           )}
 
           {/* Tabs: на телефоне сеткой (все вкладки видны сразу), на широком экране в одну строку */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:flex gap-1 bg-gray-100 rounded-xl p-1 mb-6 md:overflow-x-auto">
+          <div ref={tabsRef} className="grid grid-cols-2 sm:grid-cols-3 md:flex gap-1 bg-gray-100 rounded-xl p-1 mb-6 md:overflow-x-auto">
             {tabs.map(tab => (
               <button key={tab.id} data-testid={`tab-${tab.id}`} onClick={() => setActiveTab(tab.id)}
                 aria-pressed={activeTab === tab.id}
@@ -247,6 +252,13 @@ export default function ResultPage() {
                 {passingChance.tips.length > 0 && (
                   <Section title={tr.tipsTitle} items={passingChance.tips} color="blue" emptyText={tr.emptyList} />
                 )}
+                {/* R1-31: следующий шаг — то, ради чего пришёл пользователь */}
+                <div className="mt-6 flex justify-center">
+                  <button type="button" data-testid="go-to-resume" onClick={() => openTab('resume')}
+                    className="w-full sm:w-auto rounded-xl bg-blue-600 px-6 py-3 text-base font-semibold text-white hover:bg-blue-700">
+                    {tr.goToResume}
+                  </button>
+                </div>
               </div>
             )}
 

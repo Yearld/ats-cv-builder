@@ -300,3 +300,18 @@ test('R1-30: подзаголовок на «вы», без «ATS-систем»
   await openHome(page, 'ru');
   await expect(page.getByText('Адаптируйте резюме под вакансию — честно и с учётом систем отбора (ATS).')).toBeVisible();
 });
+
+test('R1-31: на «Шансах» кнопка перехода к резюме, вкладки без жаргона, DOCX подписан как Word', async ({ page }) => {
+  await optimize(page, 'aliya-young.docx', 'young-smm-junior');
+  await expect(page.getByTestId('tab-ats')).toHaveText('Ключевые слова');
+  await expect(page.getByTestId('tab-gap')).toHaveText('Чего не хватает');
+  await expect(page.getByTestId('export-docx')).toHaveText('Word (DOCX)');
+  await page.getByTestId('go-to-resume').click();
+  await expect(page.getByTestId('tab-resume')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('contact-fullName')).toBeVisible();
+  const { t } = await import('../../lib/i18n');
+  for (const l of ['en', 'es', 'fr', 'ru'] as const) {
+    expect(t[l].tabATS).not.toBe('ATS');
+    expect(t[l].wordDocx).toContain('Word');
+  }
+});
