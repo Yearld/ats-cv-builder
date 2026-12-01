@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { t, type Lang } from '@/lib/i18n';
 
 const LINKEDIN_URL = 'https://linkedin.com/company/ats-cv-builder';
@@ -42,8 +42,38 @@ export default function Sidebar({ open, onClose, lang, onShowTutorial }: Sidebar
   const [usage, setUsage] = useState<UsageStats>({ total: 0, used: 0 });
   const tr = t[lang];
 
+  const panelRef = useRef<HTMLDivElement>(null);
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   useEffect(() => {
     if (open) { setUsage(getUsage()); setSection('menu'); }
+  }, [open]);
+
+  // R1-21: диалог (aria-modal) — фокус переходит в панель, Escape закрывает, Tab не уходит за панель,
+  // после закрытия фокус возвращается туда, где был (кнопка «Открыть меню»).
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.activeElement as HTMLElement | null;
+    closeBtnRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.preventDefault(); onCloseRef.current(); return; }
+      if (e.key !== 'Tab' || !panelRef.current) return;
+      const items = Array.from(panelRef.current.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'));
+      if (items.length === 0) return;
+      const first = items[0], last = items[items.length - 1];
+      const active = document.activeElement;
+      if (!panelRef.current.contains(active)) { e.preventDefault(); first.focus(); }
+      else if (e.shiftKey && active === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      if (previous && document.contains(previous)) previous.focus();
+    };
   }, [open]);
 
   if (!open) return null;
@@ -55,7 +85,7 @@ export default function Sidebar({ open, onClose, lang, onShowTutorial }: Sidebar
   return (
     <>
       <div className="fixed inset-0 z-40 bg-black/30 backdrop-blur-sm" onClick={onClose} />
-      <div data-testid="sidebar" role="dialog" aria-modal="true" aria-label={tr.appName}
+      <div ref={panelRef} data-testid="sidebar" role="dialog" aria-modal="true" aria-label={tr.appName}
         className="fixed left-0 top-0 bottom-0 z-50 w-72 max-w-[85vw] bg-white shadow-2xl flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between p-5 border-b border-gray-100">
@@ -74,7 +104,7 @@ export default function Sidebar({ open, onClose, lang, onShowTutorial }: Sidebar
               <span className="text-sm font-medium">{tr.back}</span>
             </button>
           )}
-          <button onClick={onClose} aria-label={tr.closeMenu} className="text-gray-500 hover:text-gray-700">
+          <button ref={closeBtnRef} onClick={onClose} aria-label={tr.closeMenu} className="text-gray-500 hover:text-gray-700">
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
             </svg>
