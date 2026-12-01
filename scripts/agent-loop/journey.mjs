@@ -29,7 +29,11 @@ const resumeTxt = fs.readFileSync(path.join(fixtures, 'resumes', `${resumeId}.tx
 const vacancyTxt = fs.readFileSync(path.join(fixtures, 'vacancies', `${vacancyId}.txt`), 'utf8');
 
 const report = { args: { base, resumeId, vacancyId, format, viewport, lang }, steps: [], consoleErrors: [], pageErrors: [], failedRequests: [], checks: {}, ok: true };
-const browser = await chromium.launch(process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {});
+// LANG: без UTF-8-локали Chromium сохраняет файлы с кириллическим именем как «download»
+const browser = await chromium.launch({
+  ...(process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {}),
+  env: { ...process.env, LANG: process.env.LANG || 'C.UTF-8' },
+});
 const context = await browser.newContext({
   ...(viewport === 'mobile' ? devices['iPhone 13'] : { viewport: { width: 1366, height: 860 } }),
   acceptDownloads: true,
@@ -52,6 +56,11 @@ async function step(name, fn) {
     entry.ok = false; entry.error = String(e).split('\n')[0]; report.ok = false;
   }
   entry.ms = Date.now() - t0;
+  // Горизонтальная прокрутка проверяется на КАЖДОМ шаге (каждой вкладке), а не только в конце (R1-15)
+  entry.horizontalScroll = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1).catch(() => null);
+  if (entry.horizontalScroll) {
+    entry.scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth).catch(() => null);
+  }
   const shot = `${String(++n).padStart(2, '0')}-${name}.png`;
   await page.screenshot({ path: path.join(out, shot), fullPage: true }).catch(() => {});
   entry.screenshot = shot;
@@ -141,7 +150,9 @@ for (const fmt of ['pdf', 'docx']) {
     factsPossiblyLost: lost,
   };
 }
-report.checks.horizontalScroll = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1).catch(() => null);
+const hScrollSteps = report.steps.filter(s => s.horizontalScroll).map(s => s.step);
+report.checks.horizontalScroll = hScrollSteps.length > 0;
+report.checks.horizontalScrollSteps = hScrollSteps;
 fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2));
 await browser.close();
 console.log(JSON.stringify({ out, ok: report.ok, fatal: report.fatal ?? null, checks: report.checks }, null, 2));
