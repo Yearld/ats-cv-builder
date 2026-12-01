@@ -6,8 +6,9 @@
  * и сбивает ширину строки: символ налезает на соседний текст. Поэтому перед рендером каждый
  * символ, которого нет в шрифте, заменяется читаемым эквивалентом или убирается:
  *  - валютные знаки → общепринятое сокращение («900 000 ₸» → «900 000 тг» / «900 000 KZT»);
- *  - галочки, звёздочки, стрелки-значки → «•», «*», «→» и т.п. (в начале строки — убираются,
+ *  - галочки, звёздочки, стрелки-значки → «•», «*», «→» и т.п. (в начале и в конце строки — убираются,
  *    перед ними и так стоит маркер списка);
+ *  - шкалы из звёзд → «3/5» (заполненные / всего);
  *  - эмодзи (и связанные модификаторы) → убираются;
  *  - стилизованные буквы (𝐁𝐨𝐥𝐝, полноширинные и т.п.) → обычные через NFKC;
  *  - всё остальное без глифа → убирается, чтобы не портить соседний текст.
@@ -61,6 +62,7 @@ const LEADING_MARKERS = new Set(['•', '*', '×', '►', '→']);
 // Невидимые части эмодзи: вариационные селекторы, ZWJ, модификаторы тона кожи, keycap, теги.
 // RegExp через конструктор: флаг «u» недоступен литералам при target es5 в tsconfig.
 const EMOJI_JOINERS = new RegExp('[\\uFE0E\\uFE0F\\u200D\\u20E3]|[\\u{1F3FB}-\\u{1F3FF}]|[\\u{E0020}-\\u{E007F}]', 'gu');
+const EMOJI_JOINER_ONE = new RegExp(EMOJI_JOINERS.source, 'u');
 const PICTOGRAPHIC = new RegExp('[\\p{Extended_Pictographic}\\p{Regional_Indicator}]', 'u');
 const LETTER_OR_DIGIT_END = new RegExp('[\\p{L}\\p{N}]$', 'u');
 const LETTER_OR_DIGIT_START = new RegExp('^[\\p{L}\\p{N}]', 'u');
@@ -71,6 +73,76 @@ function hasAllGlyphs(s: string): boolean {
     if (cp >= 0x20 && !pdfFontHasGlyph(cp)) return false;
   }
   return true;
+}
+
+// Шкалы из звёзд («★★★☆☆», «★ ★ ★ ☆ ☆»): заполненные и пустые звёзды различаются (R1-16).
+const STAR_FILLED = new Set(['★', '⭐', '✪', '✫', '✬', '✭', '✮', '✯', '✦']);
+const STAR_EMPTY = new Set(['☆', '✩', '✧']);
+const isStar = (ch: string | undefined) => !!ch && (STAR_FILLED.has(ch) || STAR_EMPTY.has(ch));
+
+/**
+ * Серия из двух и более звёзд, начиная с позиции i (между звёздами допускается одиночный пробел).
+ * Возвращает число заполненных, общее число и индекс после серии; null — если это одиночная звезда.
+ */
+function readStarRun(chars: string[], i: number): { filled: number; total: number; end: number } | null {
+  let j = i, filled = 0, total = 0;
+  while (j < chars.length) {
+    if (isStar(chars[j])) {
+      if (STAR_FILLED.has(chars[j])) filled++;
+      total++;
+      j++;
+    } else if (chars[j] === ' ' && isStar(chars[j + 1]) && total > 0) {
+      j++;
+    } else break;
+  }
+  return total >= 2 ? { filled, total, end: j } : null;
+}
+
+/** Только пробелы до конца строки (или до конца текста). */
+function restOfLineBlank(chars: string[], from: number): boolean {
+  for (let k = from; k < chars.length; k++) {
+    if (chars[k] === '\n') return true;
+    if (chars[k].trim()) return false;
+  }
+  return true;
+}
+
+/**
+ * Символ, который санитайзер просто удалит без замены: буквы и знаки письменностей,
+ * которых нет во встроенном шрифте (китайский, грузинский, армянский и т.п.).
+ * Валюты, значки, звёзды, эмодзи и стилизованные буквы сюда не входят — для них есть замена
+ * или их удаление не теряет смысла.
+ */
+function isDroppedChar(ch: string): boolean {
+  const cp = ch.codePointAt(0)!;
+  if (cp < 0x20 || pdfFontHasGlyph(cp)) return false;
+  if (CURRENCY[ch] || ch in DECOR || isStar(ch)) return false;
+  if (PICTOGRAPHIC.test(ch) || EMOJI_JOINER_ONE.test(ch)) return false;
+  const nfkc = ch.normalize('NFKC');
+  if (nfkc !== ch && hasAllGlyphs(nfkc)) return false;
+  return true;
+}
+
+/**
+ * Символы из резюме, которые пропадут в PDF (R1-20): уникальные, в порядке появления, не больше limit.
+ * Нужны, чтобы предупредить пользователя до экспорта и предложить DOCX.
+ */
+export function pdfUnsupportedChars(value: unknown, limit = 8): string[] {
+  const found: string[] = [];
+  const seen = new Set<string>();
+  const walk = (v: unknown) => {
+    if (found.length >= limit) return;
+    if (typeof v === 'string') {
+      if (hasAllGlyphs(v)) return;
+      for (const ch of Array.from(v)) {
+        if (found.length >= limit) return;
+        if (!seen.has(ch) && isDroppedChar(ch)) { seen.add(ch); found.push(ch); }
+      }
+    } else if (Array.isArray(v)) v.forEach(walk);
+    else if (v && typeof v === 'object') Object.values(v as Record<string, unknown>).forEach(walk);
+  };
+  walk(value);
+  return found;
 }
 
 /** Заменить в строке все символы, которых нет во встроенном шрифте PDF. */
@@ -88,7 +160,14 @@ export function sanitizePdfText(text: string, lang: Lang = 'en'): string {
     const ch = chars[i];
     const cp = ch.codePointAt(0)!;
     let rep: string;
-    if (cp < 0x20 || pdfFontHasGlyph(cp)) {
+    const stars = isStar(ch) ? readStarRun(chars, i) : null;
+    if (stars) {
+      // «B2 ★★★☆☆» → «B2 3/5», «★★★★★» → «5/5»: уровень не искажается и не пропадает
+      const needSpaceBefore = LETTER_OR_DIGIT_END.test(out);
+      const needSpaceAfter = LETTER_OR_DIGIT_START.test(chars[stars.end] ?? '');
+      rep = (needSpaceBefore ? ' ' : '') + `${stars.filled}/${stars.total}` + (needSpaceAfter ? ' ' : '');
+      i = stars.end - 1;
+    } else if (cp < 0x20 || pdfFontHasGlyph(cp)) {
       rep = ch;
     } else if (CURRENCY[ch]) {
       const word = ru ? CURRENCY[ch].ru : CURRENCY[ch].other;
@@ -96,9 +175,12 @@ export function sanitizePdfText(text: string, lang: Lang = 'en'): string {
       const needSpaceBefore = LETTER_OR_DIGIT_END.test(out);
       const needSpaceAfter = LETTER_OR_DIGIT_START.test(chars[i + 1] ?? '');
       rep = (needSpaceBefore ? ' ' : '') + word + (needSpaceAfter ? ' ' : '');
+      // «300 000 ₽.» → «300 000 руб.», а не «руб..» (R1-20)
+      if (word.endsWith('.') && chars[i + 1] === '.' && chars[i + 2] !== '.') i++;
     } else if (ch in DECOR) {
       rep = DECOR[ch];
-      if (rep && lineStart && LEADING_MARKERS.has(rep)) rep = '';
+      // Маркер в начале или в конце строки только украшает текст: «✓ Сделал» / «Сделал ✓» → «Сделал»
+      if (rep && LEADING_MARKERS.has(rep) && (lineStart || restOfLineBlank(chars, i + 1))) rep = '';
     } else if (PICTOGRAPHIC.test(ch)) {
       rep = '';
     } else {

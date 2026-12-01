@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { PipelineResult, OptimizedResume, ExperienceEntry, SkillGroup, ContactInfo } from '@/types/cv';
 import Sidebar from '@/components/Sidebar';
 import Tutorial from '@/components/Tutorial';
 import { t, detectLang, type Lang } from '@/lib/i18n';
 import { emptyContacts, exportFileName, normalizeContacts } from '@/lib/resume-format';
+import { pdfUnsupportedChars } from '@/lib/pdf-text';
 
 type Tab = 'chance' | 'analysis' | 'ats' | 'gap' | 'resume' | 'scores';
 type Tr = (typeof t)[Lang];
@@ -40,6 +41,9 @@ export default function ResultPage() {
   useEffect(() => () => { if (noticeTimer.current) clearTimeout(noticeTimer.current); }, []);
 
   const tr = t[lang];
+  // R1-20: буквы письменностей, которых нет в шрифте PDF (китайский, грузинский и т.п.), в PDF пропадут —
+  // предупреждаем заранее и советуем DOCX (Word подставит шрифт сам)
+  const pdfDropped = useMemo(() => (editableResume ? pdfUnsupportedChars(editableResume) : []), [editableResume]);
 
   function showNotice(ok: boolean, text: string) {
     setExportNotice({ ok, text });
@@ -139,6 +143,13 @@ export default function ResultPage() {
               </button>
             </div>
           </div>
+
+          {pdfDropped.length > 0 && (
+            <div data-testid="pdf-unsupported-warning" role="note"
+              className="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 break-words">
+              {tr.pdfUnsupported(pdfDropped.join(' '))}
+            </div>
+          )}
 
           {exportNotice && (
             <div data-testid="export-notice" role="status" aria-live="polite"
