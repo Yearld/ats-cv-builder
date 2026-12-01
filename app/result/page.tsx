@@ -6,14 +6,12 @@ import type { PipelineResult, OptimizedResume, ExperienceEntry, SkillGroup, Cont
 import Sidebar from '@/components/Sidebar';
 import Tutorial from '@/components/Tutorial';
 import { t, detectLang, type Lang } from '@/lib/i18n';
-import { emptyContacts, exportFileName, fingerprint, normalizeContacts } from '@/lib/resume-format';
+import { emptyContacts, exportFileName, fingerprint, normalizeContacts, resumeToPlainText } from '@/lib/resume-format';
 import { pdfUnsupportedChars } from '@/lib/pdf-text';
+import { DRAFT_KEY, EDITED_KEY, SOURCE_KEY, readJSON, writeJSON, type Draft } from '@/lib/session';
 
 type Tab = 'chance' | 'analysis' | 'ats' | 'gap' | 'resume' | 'scores';
 type Tr = (typeof t)[Lang];
-
-/** Правки из редактора: { key: отпечаток pipelineResult, resume } в sessionStorage (R1-27). */
-const EDITED_KEY = 'editedResume';
 
 export default function ResultPage() {
   const router = useRouter();
@@ -27,6 +25,7 @@ export default function ResultPage() {
   const [showTutorial, setShowTutorial] = useState(false);
   const [lang, setLang] = useState<Lang>('en');
   const resultKey = useRef('');
+  const [hasEdits, setHasEdits] = useState(false);
 
   useEffect(() => {
     const stored = sessionStorage.getItem('pipelineResult');
@@ -37,10 +36,8 @@ export default function ResultPage() {
     let resume: OptimizedResume = JSON.parse(JSON.stringify(parsed.optimizedResume));
     // R1-27: правки из редактора переживают перезагрузку и выгрузку вкладки браузером.
     // Берём их, только если они сделаны для этого же результата (новая оптимизация их не подхватит).
-    try {
-      const saved = JSON.parse(sessionStorage.getItem(EDITED_KEY) || 'null');
-      if (saved && saved.key === resultKey.current && saved.resume) resume = saved.resume;
-    } catch { /* повреждённые данные — показываем результат как есть */ }
+    const saved = readJSON<{ key: string; resume: OptimizedResume }>(EDITED_KEY);
+    if (saved && saved.key === resultKey.current && saved.resume) { resume = saved.resume; setHasEdits(true); }
     // Результаты, сохранённые до появления блока контактов, его не содержат
     resume.contacts = resume.contacts ? normalizeContacts(resume.contacts) : emptyContacts();
     setEditableResume(resume);
@@ -54,9 +51,37 @@ export default function ResultPage() {
   /** Правка в редакторе: обновить состояние и сразу сохранить в sessionStorage (R1-27). */
   function editResume(r: OptimizedResume) {
     setEditableResume(r);
-    try {
-      sessionStorage.setItem(EDITED_KEY, JSON.stringify({ key: resultKey.current, resume: r }));
-    } catch { /* переполнено хранилище — правки останутся до перезагрузки */ }
+    setHasEdits(true);
+    writeJSON(EDITED_KEY, { key: resultKey.current, resume: r });
+  }
+
+  /**
+   * R1-26: «Под другую вакансию» — на главной остаётся резюме (с правками из редактора, если они были)
+   * и дополнительные документы, очищается только вакансия.
+   */
+  function forAnotherVacancy() {
+    const prev = readJSON<Draft>(DRAFT_KEY);
+    const source = readJSON<{ text: string }>(SOURCE_KEY);
+    const base: Draft = {
+      inputMode: prev?.inputMode ?? 'text',
+      resumeText: source?.text ?? prev?.resumeText ?? '',
+      fileName: prev?.fileName ?? '',
+      jobDescription: '',
+      extraFiles: prev?.extraFiles ?? [],
+      reuse: 'plain',
+    };
+    const draft: Draft = hasEdits && editableResume
+      ? { ...base, inputMode: 'text', fileName: '', resumeText: resumeToPlainText(editableResume, lang), reuse: 'edited' }
+      : base;
+    if (!draft.resumeText.trim()) draft.reuse = undefined;
+    writeJSON(DRAFT_KEY, draft);
+    router.push('/');
+  }
+
+  /** «Начать заново»: пустая форма. */
+  function startOver() {
+    try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* недоступно */ }
+    router.push('/');
   }
 
   const tr = t[lang];
@@ -132,7 +157,7 @@ export default function ResultPage() {
       <main className="min-h-screen bg-gray-50 p-4">
         <div className="max-w-4xl mx-auto">
           {/* Header: на телефоне кнопки уходят во вторую строку, чтобы не перекрывать заголовок */}
-          <div className="flex flex-col gap-3 mb-6 sm:flex-row sm:items-center">
+          <div className="flex flex-col gap-3 mb-6 md:flex-row md:items-center">
             <div className="flex items-center gap-3 flex-1 min-w-0">
               <button onClick={() => setSidebarOpen(true)} aria-label={tr.openMenu}
                 className="w-9 h-9 bg-white rounded-xl shadow-sm border border-gray-200 flex items-center justify-center hover:bg-gray-50 flex-shrink-0">
@@ -147,7 +172,7 @@ export default function ResultPage() {
                 </p>
               </div>
             </div>
-            <div className="flex gap-2 flex-shrink-0">
+            <div className="flex flex-wrap gap-2 md:flex-shrink-0">
               <button data-testid="export-pdf" onClick={() => handleExport('pdf')} disabled={!!exporting}
                 className="flex-1 sm:flex-none bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 text-white text-sm font-medium px-4 py-2 rounded-lg">
                 {exporting === 'pdf' ? tr.generating : 'PDF'}
@@ -156,9 +181,13 @@ export default function ResultPage() {
                 className="flex-1 sm:flex-none bg-gray-800 hover:bg-gray-900 disabled:bg-gray-400 text-white text-sm font-medium px-4 py-2 rounded-lg">
                 {exporting === 'docx' ? tr.generating : 'DOCX'}
               </button>
-              <button onClick={() => router.push('/')}
-                className="flex-1 sm:flex-none border border-gray-300 text-gray-700 hover:bg-gray-100 text-sm font-medium px-4 py-2 rounded-lg">
-                {tr.newResume}
+              <button data-testid="new-vacancy" onClick={forAnotherVacancy}
+                className="flex-1 sm:flex-none whitespace-nowrap border border-blue-300 text-blue-800 bg-white hover:bg-blue-50 text-sm font-medium px-4 py-2 rounded-lg">
+                {tr.newVacancy}
+              </button>
+              <button data-testid="start-over" onClick={startOver}
+                className="flex-1 sm:flex-none whitespace-nowrap border border-gray-300 text-gray-700 hover:bg-gray-100 text-sm font-medium px-4 py-2 rounded-lg">
+                {tr.startOver}
               </button>
             </div>
           </div>

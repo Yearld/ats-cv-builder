@@ -50,3 +50,45 @@ test('R1-27: правки в редакторе сохраняются посл�
   await page.getByTestId('tab-resume').click();
   await expect(page.getByTestId('contact-fullName')).toHaveValue('Алия Сейткали');
 });
+
+test('R1-26: «Под другую вакансию» сохраняет резюме и правки, очищает только вакансию; «Назад» не стирает форму', async ({ page }) => {
+  await optimize(page, 'aliya-young.docx', 'young-smm-junior');
+
+  // «Назад» в браузере: форма на месте
+  await page.goBack();
+  await expect(page.getByTestId('resume-file-name')).toHaveText('aliya-young.docx');
+  await expect(page.getByTestId('job-description')).not.toHaveValue('');
+  await page.goForward();
+  await expect(page.getByTestId('tab-resume')).toBeVisible();
+
+  // без правок: файл остаётся, вакансия пустая
+  await page.getByTestId('new-vacancy').click();
+  await page.waitForURL(u => !u.pathname.startsWith('/result'));
+  await expect(page.getByTestId('reuse-notice')).toBeVisible();
+  await expect(page.getByTestId('resume-file-name')).toHaveText('aliya-young.docx');
+  await expect(page.getByTestId('job-description')).toHaveValue('');
+  await page.getByTestId('job-description').fill(vacancy('young-data-intern'));
+  await page.getByTestId('optimize-submit').click();
+  await page.waitForURL(/\/result/);
+
+  // с правками: резюме переносится вместе с ними
+  await page.getByTestId('tab-resume').click();
+  await page.getByTestId('contact-fullName').fill('Алия Сейткали-ПРАВКА');
+  await page.getByTestId('new-vacancy').click();
+  await page.waitForURL(u => !u.pathname.startsWith('/result'));
+  await expect(page.getByTestId('reuse-notice')).toBeVisible();
+  await expect(page.getByTestId('resume-text')).toHaveValue(/Алия Сейткали-ПРАВКА/);
+  await expect(page.getByTestId('job-description')).toHaveValue('');
+  await page.getByTestId('job-description').fill(vacancy('young-smm-junior'));
+  await page.getByTestId('optimize-submit').click();
+  await page.waitForURL(/\/result/);
+  await page.getByTestId('tab-resume').click();
+  await expect(page.getByTestId('contact-fullName')).toHaveValue('Алия Сейткали-ПРАВКА');
+
+  // «Начать заново»: пустая форма
+  await page.getByTestId('start-over').click();
+  await page.waitForURL(u => !u.pathname.startsWith('/result'));
+  await expect(page.getByTestId('resume-file-name')).toHaveCount(0);
+  await expect(page.getByTestId('job-description')).toHaveValue('');
+  await expect(page.getByTestId('reuse-notice')).toHaveCount(0);
+});

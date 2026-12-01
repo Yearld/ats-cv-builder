@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Sidebar from '@/components/Sidebar';
 import Tutorial from '@/components/Tutorial';
 import { t, LANGUAGES, detectLang, type Lang } from '@/lib/i18n';
+import { DRAFT_KEY, SOURCE_KEY, readJSON, writeJSON, type Draft } from '@/lib/session';
 
 const MAX_EXTRA_FILES = 3;
 const ACCEPT = '.pdf,.docx,.png,.jpg,.jpeg';
@@ -26,6 +27,8 @@ export default function HomePage() {
   const [extraFiles, setExtraFiles] = useState<{ name: string; text: string }[]>([]);
   const [extraLoading, setExtraLoading] = useState(false);
   const [langOpen, setLangOpen] = useState(false);
+  const [reuse, setReuse] = useState<Draft['reuse']>(undefined);
+  const [draftReady, setDraftReady] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const extraRef = useRef<HTMLInputElement>(null);
   const langRef = useRef<HTMLDivElement>(null);
@@ -43,7 +46,30 @@ export default function HomePage() {
     // Первый визит: язык браузера (ru-RU → русский), дальше — сохранённый выбор (R1-05)
     setLang(detectLang(localStorage.getItem('lang'), navigator.languages));
     if (!localStorage.getItem('tutorialSeen')) setShowTutorial(true);
+    // R1-26: восстановить черновик формы (резюме, вакансию, доп. файлы)
+    {
+      const d = readJSON<Draft>(DRAFT_KEY);
+      if (d) {
+        setInputMode(d.inputMode === 'text' ? 'text' : 'file');
+        setResumeText(d.resumeText ?? '');
+        setFileName(d.fileName ?? '');
+        setJobDescription(d.jobDescription ?? '');
+        setExtraFiles(Array.isArray(d.extraFiles) ? d.extraFiles : []);
+        setReuse(d.reuse);
+      }
+    }
+    setDraftReady(true);
   }, []);
+
+  useEffect(() => {
+    if (!draftReady) return;
+    const draft: Draft = {
+      inputMode, resumeText, jobDescription, extraFiles, reuse,
+      // имя файла, который не удалось прочитать, не сохраняем
+      fileName: fileError ? '' : fileName,
+    };
+    writeJSON(DRAFT_KEY, draft);
+  }, [draftReady, inputMode, resumeText, fileName, fileError, jobDescription, extraFiles, reuse]);
 
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
 
@@ -72,6 +98,7 @@ export default function HomePage() {
     setFileName(file.name);
     setFileError(false);
     setFileLoading(true);
+    setReuse(undefined);
     setError('');
     try {
       const text = await parseFile(file);
@@ -137,6 +164,9 @@ export default function HomePage() {
       } catch {}
       sessionStorage.setItem('pipelineResult', JSON.stringify(data));
       sessionStorage.setItem('lang', lang);
+      // Исходный текст резюме — для сравнения «было → стало» на странице результата (R1-14).
+      // Хранится только в этой вкладке браузера.
+      writeJSON(SOURCE_KEY, { text: resumeText, extra: additionalContext });
       router.push('/result');
     } catch {
       setError(tr.errorUnexpected);
@@ -198,6 +228,12 @@ export default function HomePage() {
             {/* Resume */}
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-2">{tr.yourResume}</label>
+              {reuse && resumeText.trim() && (
+                <div data-testid="reuse-notice" role="status"
+                  className="mb-3 bg-blue-50 border border-blue-200 rounded-lg p-3 text-blue-900 text-sm">
+                  {reuse === 'edited' ? tr.reuseNoticeEdited : tr.reuseNotice}
+                </div>
+              )}
               <div className="flex gap-2 mb-3">
                 <button type="button" onClick={() => setInputMode('file')}
                   className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${inputMode === 'file' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}>
@@ -236,7 +272,7 @@ export default function HomePage() {
                 </div>
               )}
               {inputMode === 'text' && (
-                <textarea data-testid="resume-text" value={resumeText} onChange={e => setResumeText(e.target.value)}
+                <textarea data-testid="resume-text" value={resumeText} onChange={e => { setResumeText(e.target.value); if (!e.target.value.trim()) setReuse(undefined); }}
                   placeholder={tr.pasteResumePlaceholder} rows={8}
                   className="w-full border border-gray-300 rounded-xl p-3 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none" />
               )}
