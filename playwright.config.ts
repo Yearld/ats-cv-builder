@@ -1,0 +1,25 @@
+import { defineConfig, devices } from '@playwright/test';
+
+// E2E-тесты идут против dev-сервера в режиме заглушек LLM (LLM_MOCK=1): без ключа API и без расходов.
+const PORT = Number(process.env.E2E_PORT ?? 3100);
+const launchOptions = process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {};
+
+export default defineConfig({
+  testDir: 'tests/e2e',
+  timeout: 90_000,
+  fullyParallel: false,
+  workers: 1,
+  reporter: [['list']],
+  use: { baseURL: `http://localhost:${PORT}`, trace: 'off', launchOptions },
+  projects: [
+    { name: 'desktop', use: { ...devices['Desktop Chrome'], launchOptions } },
+    { name: 'mobile', use: { ...devices['Pixel 7'], launchOptions } },
+  ],
+  webServer: {
+    command: `npx next dev -p ${PORT}`,
+    url: `http://localhost:${PORT}`,
+    reuseExistingServer: true,
+    timeout: 120_000,
+    env: { LLM_MOCK: '1', LLM_MOCK_DELAY_MS: '200' },
+  },
+});

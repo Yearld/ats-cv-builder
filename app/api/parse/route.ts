@@ -37,6 +37,12 @@ export async function POST(req: NextRequest) {
       const result = await mammoth.extractRawText({ buffer });
       text = result.value;
     } else if (IMAGE_TYPES.includes(mimeType) || /\.(png|jpe?g|webp)$/i.test(file.name)) {
+      if (process.env.LLM_MOCK === '1') {
+        return NextResponse.json(
+          { error: 'Image recognition is unavailable in mock mode (LLM_MOCK=1).' },
+          { status: 400, headers: corsHeaders }
+        );
+      }
       const client = new Anthropic({ apiKey: process.env.LLM_API_KEY });
       const base64 = buffer.toString('base64');
       const mediaType = (IMAGE_TYPES.includes(mimeType) ? mimeType : 'image/jpeg') as 'image/jpeg' | 'image/png' | 'image/webp';

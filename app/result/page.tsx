@@ -99,11 +99,11 @@ export default function ResultPage() {
               </p>
             </div>
             <div className="flex gap-2 flex-shrink-0">
-              <button onClick={() => handleExport('pdf')} disabled={!!exporting}
+              <button data-testid="export-pdf" onClick={() => handleExport('pdf')} disabled={!!exporting}
                 className="bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 text-white text-xs font-medium px-3 py-2 rounded-lg">
                 {exporting === 'pdf' ? tr.generating : 'PDF'}
               </button>
-              <button onClick={() => handleExport('docx')} disabled={!!exporting}
+              <button data-testid="export-docx" onClick={() => handleExport('docx')} disabled={!!exporting}
                 className="bg-gray-800 hover:bg-gray-900 disabled:bg-gray-400 text-white text-xs font-medium px-3 py-2 rounded-lg">
                 {exporting === 'docx' ? tr.generating : 'DOCX'}
               </button>
@@ -117,7 +117,7 @@ export default function ResultPage() {
           {/* Tabs */}
           <div className="flex gap-1 bg-gray-100 rounded-xl p-1 mb-6 overflow-x-auto">
             {tabs.map(tab => (
-              <button key={tab.id} onClick={() => setActiveTab(tab.id)}
+              <button key={tab.id} data-testid={`tab-${tab.id}`} onClick={() => setActiveTab(tab.id)}
                 className={`flex-1 min-w-max py-2 px-3 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
                   activeTab === tab.id ? 'bg-white shadow-sm text-gray-900' : 'text-gray-500 hover:text-gray-700'
                 }`}>

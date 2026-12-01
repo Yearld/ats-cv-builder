@@ -1,4 +1,5 @@
 import { callLLM, parseJSON } from './llm';
+import { isMockMode, runMockPipeline } from './mock-pipeline';
 import type {
   ResumeAnalysis, JobAnalysis, GapAnalysis,
   OptimizedResume, Scores, PassingChance, PipelineResult,
@@ -17,6 +18,7 @@ export async function runPipeline(
   language = 'en',
   additionalContext = '',
 ): Promise<PipelineResult> {
+  if (isMockMode()) return runMockPipeline(resumeText, jobDescription, language, additionalContext);
   const lang = LANG_INSTRUCTION[language] ?? LANG_INSTRUCTION.en;
   const extraSection = additionalContext
     ? `\n\nADDITIONAL CANDIDATE DOCUMENTS (certificates, cover letter, etc.):\n${additionalContext}`

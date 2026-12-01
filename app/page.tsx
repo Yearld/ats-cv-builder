@@ -195,7 +195,7 @@ export default function HomePage() {
               {inputMode === 'file' ? (
                 <div onClick={() => fileRef.current?.click()}
                   className="border-2 border-dashed border-gray-300 rounded-xl p-8 text-center cursor-pointer hover:border-blue-400 hover:bg-blue-50 transition-colors">
-                  <input ref={fileRef} type="file" accept={ACCEPT} className="hidden" onChange={handleFileUpload} />
+                  <input ref={fileRef} data-testid="resume-file" type="file" accept={ACCEPT} className="hidden" onChange={handleFileUpload} />
                   {fileName ? (
                     <p className="text-blue-600 font-medium">{fileName}</p>
                   ) : (
@@ -206,7 +206,7 @@ export default function HomePage() {
                   )}
                 </div>
               ) : (
-                <textarea value={resumeText} onChange={e => setResumeText(e.target.value)}
+                <textarea data-testid="resume-text" value={resumeText} onChange={e => setResumeText(e.target.value)}
                   placeholder={tr.pasteResumePlaceholder} rows={8}
                   className="w-full border border-gray-300 rounded-xl p-3 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none" />
               )}
@@ -216,7 +216,7 @@ export default function HomePage() {
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-1">{tr.jobDescription}</label>
               <p className="text-xs text-gray-400 mb-2">{tr.jobDescHint}</p>
-              <textarea value={jobDescription} onChange={e => setJobDescription(e.target.value)}
+              <textarea data-testid="job-description" value={jobDescription} onChange={e => setJobDescription(e.target.value)}
                 placeholder={tr.jobDescPlaceholder} rows={8}
                 className="w-full border border-gray-300 rounded-xl p-3 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none" />
             </div>
@@ -242,7 +242,7 @@ export default function HomePage() {
                 <button type="button" onClick={() => extraRef.current?.click()}
                   disabled={extraLoading}
                   className="w-full border-2 border-dashed border-gray-200 rounded-xl py-3 text-sm text-gray-500 hover:border-blue-400 hover:text-blue-600 transition-colors flex items-center justify-center gap-2 disabled:opacity-50">
-                  <input ref={extraRef} type="file" accept={ACCEPT} multiple className="hidden" onChange={handleExtraFiles} />
+                  <input ref={extraRef} data-testid="extra-files" type="file" accept={ACCEPT} multiple className="hidden" onChange={handleExtraFiles} />
                   {extraLoading ? (
                     <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
                       <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
@@ -259,10 +259,10 @@ export default function HomePage() {
             </div>
 
             {error && (
-              <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-red-700 text-sm">{error}</div>
+              <div data-testid="form-error" className="bg-red-50 border border-red-200 rounded-lg p-3 text-red-700 text-sm">{error}</div>
             )}
 
-            <button type="submit" disabled={loading}
+            <button type="submit" data-testid="optimize-submit" disabled={loading}
               className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 text-white font-semibold py-3 rounded-xl transition-colors">
               {loading ? (
                 <span className="flex items-center justify-center gap-2">
