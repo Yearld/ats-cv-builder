@@ -387,3 +387,27 @@ test('R2-04: предупреждение о символах вне PDF и кн
   await expect(bar.getByTestId('export-notice')).toContainText('Виктор_Петренко_резюме.docx');
   await expect(bar.getByTestId('export-notice')).toBeInViewport();
 });
+
+test('R2-05: одна и та же оценка одного цвета на «Шансах» и «Оценках»', async ({ page }) => {
+  const { scoreTone } = await import('../../lib/score');
+  expect([scoreTone(80), scoreTone(60), scoreTone(39), scoreTone(10)]).toEqual(['Strong', 'Good', 'Fair', 'Weak']);
+  await optimize(page, 'aliya-young.docx', 'young-smm-junior');
+  await page.evaluate(() => {
+    const r = JSON.parse(sessionStorage.getItem('pipelineResult')!);
+    r.passingChance.percentage = 39;
+    r.passingChance.verdict = 'Fair';
+    r.scores.atsCompatibility = 39;
+    sessionStorage.setItem('pipelineResult', JSON.stringify(r));
+  });
+  await page.reload();
+  const chance = page.getByTestId('chance-card');
+  await expect(chance).toHaveAttribute('data-tone', 'Fair');
+  await expect(chance).toContainText('Средний');
+  const chanceColor = await chance.locator('div').first().evaluate(el => getComputedStyle(el).color);
+  await page.getByTestId('tab-scores').click();
+  const card = page.getByTestId('score-card').first();
+  await expect(card).toContainText('39');
+  await expect(card).toHaveAttribute('data-tone', 'Fair');
+  await expect(card).toContainText('Средний');
+  expect(await card.locator('div').first().evaluate(el => getComputedStyle(el).color)).toBe(chanceColor);
+});

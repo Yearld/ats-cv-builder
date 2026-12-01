@@ -8,6 +8,7 @@ import Tutorial from '@/components/Tutorial';
 import { t, detectLang, type Lang } from '@/lib/i18n';
 import { emptyContacts, exportFileName, fingerprint, normalizeContacts, resumeToPlainText } from '@/lib/resume-format';
 import { pdfUnsupportedChars } from '@/lib/pdf-text';
+import { scoreTone, TONE_STYLE, type Tone } from '@/lib/score';
 import { DRAFT_KEY, EDITED_KEY, SOURCE_KEY, readJSON, writeJSON, type Draft } from '@/lib/session';
 
 type Tab = 'chance' | 'analysis' | 'ats' | 'gap' | 'resume' | 'scores';
@@ -155,13 +156,12 @@ export default function ResultPage() {
 
   const { resumeAnalysis, jobAnalysis, gapAnalysis, scores, passingChance } = result;
 
-  const verdictConfig = {
-    Strong: { color: 'text-green-700', bg: 'bg-green-50', border: 'border-green-200', bar: 'bg-green-500', label: tr.verdictStrong },
-    Good:   { color: 'text-blue-700',  bg: 'bg-blue-50',  border: 'border-blue-200',  bar: 'bg-blue-500',  label: tr.verdictGood },
-    Fair:   { color: 'text-yellow-700',bg: 'bg-yellow-50',border: 'border-yellow-200',bar: 'bg-yellow-500',label: tr.verdictFair },
-    Weak:   { color: 'text-red-700',   bg: 'bg-red-50',   border: 'border-red-200',   bar: 'bg-red-500',   label: tr.verdictWeak },
+  const toneLabel: Record<Tone, string> = {
+    Strong: tr.verdictStrong, Good: tr.verdictGood, Fair: tr.verdictFair, Weak: tr.verdictWeak,
   };
-  const vc = verdictConfig[passingChance?.verdict ?? 'Fair'] ?? verdictConfig.Fair;
+  // R2-05: цвет и подпись — по тем же порогам, что и на вкладке «Оценки»
+  const chanceTone = scoreTone(passingChance?.percentage ?? 0);
+  const vc = { ...TONE_STYLE[chanceTone], label: toneLabel[chanceTone] };
 
   const tabs: { id: Tab; label: string }[] = [
     { id: 'chance',   label: tr.tabChances },
@@ -240,7 +240,7 @@ export default function ResultPage() {
             {activeTab === 'chance' && passingChance && (
               <div>
                 <h2 className="text-lg font-semibold mb-4">{tr.chancesTitle}</h2>
-                <div className={`rounded-2xl border ${vc.bg} ${vc.border} p-6 mb-6 text-center`}>
+                <div data-testid="chance-card" data-tone={chanceTone} className={`rounded-2xl border ${vc.bg} ${vc.border} p-6 mb-6 text-center`}>
                   <div className={`text-6xl font-bold ${vc.color} mb-1`}>{passingChance.percentage}%</div>
                   <div className={`text-lg font-semibold ${vc.color} mb-3`}>{vc.label}</div>
                   <div className="w-full bg-white/60 rounded-full h-3 mb-4 max-w-xs mx-auto">
@@ -423,16 +423,13 @@ export default function ResultPage() {
                     [tr.scoreOverallQuality, scores.overallQuality],
                     [tr.scoreCompetitiveness, scores.competitiveness],
                   ] as [string, number][]).map(([label, score]) => (
-                    <div key={label} className="min-w-0 bg-gray-50 rounded-2xl p-3 min-[360px]:p-4 sm:p-5 text-center">
-                      <div className={`text-4xl font-bold mb-1 ${
-                        score >= 80 ? 'text-green-700' : score >= 60 ? 'text-yellow-700' : 'text-red-600'
-                      }`}>{score}</div>
+                    <div key={label} data-testid="score-card" data-tone={scoreTone(score)} className="min-w-0 bg-gray-50 rounded-2xl p-3 min-[360px]:p-4 sm:p-5 text-center">
+                      <div className={`text-4xl font-bold ${TONE_STYLE[scoreTone(score)].color}`}>{score}</div>
+                      <div className={`text-sm font-semibold mb-1 ${TONE_STYLE[scoreTone(score)].color}`}>{toneLabel[scoreTone(score)]}</div>
                       {/* Длинные слова («Конкурентоспособность») переносятся внутри карточки на узких экранах (R1-17) */}
                       <div className="text-sm text-gray-700 font-medium break-words hyphens-auto [overflow-wrap:anywhere]">{label}</div>
                       <div className="mt-2 bg-gray-200 rounded-full h-1.5">
-                        <div className={`rounded-full h-1.5 ${
-                          score >= 80 ? 'bg-green-500' : score >= 60 ? 'bg-yellow-500' : 'bg-red-500'
-                        }`} style={{ width: `${score}%` }} />
+                        <div className={`rounded-full h-1.5 ${TONE_STYLE[scoreTone(score)].bar}`} style={{ width: `${score}%` }} />
                       </div>
                     </div>
                   ))}
