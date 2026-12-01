@@ -92,3 +92,26 @@ test('R1-26: «Под другую вакансию» сохраняет рез�
   await expect(page.getByTestId('job-description')).toHaveValue('');
   await expect(page.getByTestId('reuse-notice')).toHaveCount(0);
 });
+
+test('R1-28: на главной есть причины доверить резюме (во всех языках), и обещание «не храним» соответствует коду', async ({ page }) => {
+  const { t } = await import('../../lib/i18n');
+  for (const l of ['en', 'es', 'fr', 'ru'] as const) {
+    expect(t[l].trustPoints).toHaveLength(3);
+    expect(t[l].trustPoints[2]).toContain('Anthropic');
+  }
+  await openHome(page, 'ru');
+  const list = page.getByTestId('trust-points');
+  await expect(list).toBeVisible();
+  await expect(list).toContainText('Без выдуманного опыта');
+  await expect(list).toContainText('Вы проверяете и правите текст');
+  await expect(list).toContainText('Резюме не сохраняется на нашем сервере');
+  await expect(list).toContainText('Anthropic');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+
+  // Серверный код не пишет резюме на диск и не использует базу данных: если это изменится, текст R1-28 нужно пересмотреть
+  const serverFiles = ['app/api/optimize/route.ts', 'app/api/parse/route.ts', 'app/api/export/route.ts', 'lib/pipeline.ts', 'lib/llm.ts', 'lib/docx.ts', 'lib/pdf.tsx'];
+  for (const f of serverFiles) {
+    const src = fs.readFileSync(path.resolve(f), 'utf8');
+    expect(src, f).not.toMatch(/writeFile|appendFile|createWriteStream|prisma|mongodb|redis|@vercel\/kv|supabase|console\.log/);
+  }
+});

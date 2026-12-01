@@ -144,6 +144,12 @@ export const t = {
     startOver: "Start over",
     reuseNotice: "Your resume is already loaded. Paste the next job description below.",
     reuseNoticeEdited: "Your resume is loaded together with your edits from the editor. Paste the next job description below.",
+    // R1-28: почему можно доверить резюме (только то, что правда в коде: сервер ничего не хранит, текст уходит в Anthropic API)
+    trustPoints: [
+      'No invented experience: the AI only rewrites facts from your resume',
+      'You review and edit the text before downloading',
+      'We do not store your resume on our server. For processing, the text is sent to the AI service Anthropic (Claude); the result stays only in this browser tab',
+    ],
   },
   es: {
     appName: 'ATS CV Builder',
@@ -276,6 +282,11 @@ export const t = {
     startOver: "Empezar de nuevo",
     reuseNotice: "Tu currículum ya está cargado. Pega abajo la siguiente oferta.",
     reuseNoticeEdited: "Tu currículum está cargado junto con tus cambios del editor. Pega abajo la siguiente oferta.",
+    trustPoints: [
+      'Sin experiencia inventada: la IA solo reescribe los datos de tu currículum',
+      'Revisas y editas el texto antes de descargarlo',
+      'No guardamos tu currículum en nuestro servidor. Para procesarlo, el texto se envía al servicio de IA Anthropic (Claude); el resultado queda solo en esta pestaña del navegador',
+    ],
   },
   fr: {
     appName: 'ATS CV Builder',
@@ -408,6 +419,11 @@ export const t = {
     startOver: "Recommencer",
     reuseNotice: "Votre CV est déjà chargé. Collez ci-dessous l'offre suivante.",
     reuseNoticeEdited: "Votre CV est chargé avec vos modifications de l'éditeur. Collez ci-dessous l'offre suivante.",
+    trustPoints: [
+      "Aucune expérience inventée : l'IA ne reformule que les faits de votre CV",
+      'Vous relisez et modifiez le texte avant le téléchargement',
+      "Votre CV n'est pas conservé sur notre serveur. Pour le traitement, le texte est transmis au service d'IA Anthropic (Claude) ; le résultat reste uniquement dans cet onglet du navigateur",
+    ],
   },
   ru: {
     appName: 'ATS CV Builder',
@@ -549,6 +565,11 @@ export const t = {
     startOver: "Начать заново",
     reuseNotice: "Ваше резюме уже загружено. Вставьте ниже текст следующей вакансии.",
     reuseNoticeEdited: "Ваше резюме загружено вместе с правками из редактора. Вставьте ниже текст следующей вакансии.",
+    trustPoints: [
+      'Без выдуманного опыта: ИИ переписывает только факты из вашего резюме',
+      'Вы проверяете и правите текст перед скачиванием',
+      'Резюме не сохраняется на нашем сервере. Для обработки текст передаётся ИИ-сервису Anthropic (Claude), результат хранится только в этой вкладке браузера',
+    ],
   },
 } as const;
 

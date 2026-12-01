@@ -222,7 +222,18 @@ export default function HomePage() {
 
         <div className="w-full max-w-2xl mt-16">
           <h1 className="text-3xl font-bold text-gray-900 mb-2 text-center">{tr.appName}</h1>
-          <p className="text-gray-600 text-center mb-8 text-base">{tr.appTagline}</p>
+          <p className="text-gray-600 text-center mb-4 text-base">{tr.appTagline}</p>
+          {/* R1-28: короткие причины доверить резюме — только то, что действительно делает приложение */}
+          <ul data-testid="trust-points" className="mx-auto mb-8 max-w-xl space-y-1.5">
+            {tr.trustPoints.map(point => (
+              <li key={point} className="flex items-start gap-2 text-sm text-gray-700">
+                <svg className="w-4 h-4 mt-0.5 flex-shrink-0 text-green-700" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                </svg>
+                <span>{point}</span>
+              </li>
+            ))}
+          </ul>
 
           <form onSubmit={handleSubmit} className="space-y-6 bg-white rounded-2xl shadow-sm border border-gray-200 p-6">
             {/* Resume */}
