@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { buildDocx } from '@/lib/docx';
 import type { OptimizedResume } from '@/types/cv';
-import { exportFileName, exportLang } from '@/lib/resume-format';
+import { cleanResume, exportFileName, exportLang } from '@/lib/resume-format';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -15,13 +15,15 @@ export async function OPTIONS() {
 
 export async function POST(req: NextRequest) {
   try {
-    const { resume, candidateName, format, language } = await req.json() as {
+    const { resume: rawResume, candidateName, format, language } = await req.json() as {
       resume: OptimizedResume;
       candidateName?: string;
       format: 'pdf' | 'docx';
       language?: string;
     };
     const lang = exportLang(language);
+    // Пустые записи, добавленные в редакторе и не заполненные, в файл не попадают (R2-01)
+    const resume = cleanResume(rawResume);
     const disposition = (ext: 'pdf' | 'docx') => {
       const name = exportFileName(resume, lang, ext);
       const ascii = /^[\x20-\x7e]+$/.test(name) ? name : `resume.${ext}`;

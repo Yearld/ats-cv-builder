@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import type { PipelineResult, OptimizedResume, ExperienceEntry, SkillGroup, ContactInfo } from '@/types/cv';
+import type { PipelineResult, OptimizedResume, ExperienceEntry, SkillGroup, ContactInfo, EducationEntry, LanguageEntry } from '@/types/cv';
 import Sidebar from '@/components/Sidebar';
 import Tutorial from '@/components/Tutorial';
 import { t, detectLang, type Lang } from '@/lib/i18n';
@@ -455,9 +455,52 @@ function Field({ label, value, onChange, testId, type = 'text', autoComplete }: 
   );
 }
 
+/** Кнопка «+ Добавить …» под разделом редактора (R2-01). */
+function AddButton({ label, onClick, testId }: { label: string; onClick: () => void; testId: string }) {
+  return (
+    <button type="button" data-testid={testId} onClick={onClick}
+      className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-blue-400 px-3 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50">
+      <svg className="w-4 h-4" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+      </svg>
+      {label}
+    </button>
+  );
+}
+
+/** Кнопка «Удалить» у записи редактора (R2-01). */
+function RemoveButton({ label, ariaLabel, onClick, testId }: { label: string; ariaLabel: string; onClick: () => void; testId: string }) {
+  return (
+    <button type="button" data-testid={testId} onClick={onClick} aria-label={ariaLabel}
+      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-sm font-medium text-red-700 hover:bg-red-50">
+      <svg className="w-4 h-4" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+      </svg>
+      {label}
+    </button>
+  );
+}
+
 function ResumeEditor({ resume, onChange, tr }: { resume: OptimizedResume; onChange: (r: OptimizedResume) => void; tr: Tr }) {
+  // Последнее удаление можно отменить: случайно удалённое место работы не теряется (R2-01)
+  const [undo, setUndo] = useState<OptimizedResume | null>(null);
+  const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (undoTimer.current) clearTimeout(undoTimer.current); }, []);
+
   function updateField<K extends keyof OptimizedResume>(key: K, value: OptimizedResume[K]) {
     onChange({ ...resume, [key]: value });
+  }
+  function removeAt<K extends 'experience' | 'education' | 'skills' | 'languages'>(key: K, idx: number) {
+    setUndo(resume);
+    if (undoTimer.current) clearTimeout(undoTimer.current);
+    undoTimer.current = setTimeout(() => setUndo(null), 10_000);
+    const list = resume[key] as unknown[];
+    onChange({ ...resume, [key]: list.filter((_, i) => i !== idx) });
+  }
+  function restore() {
+    if (!undo) return;
+    onChange(undo);
+    setUndo(null);
   }
   function updateContact<K extends keyof ContactInfo>(key: K, value: ContactInfo[K]) {
     updateField('contacts', { ...(resume.contacts ?? emptyContacts()), [key]: value });
@@ -473,6 +516,9 @@ function ResumeEditor({ resume, onChange, tr }: { resume: OptimizedResume; onCha
     updateField('skills', skills);
   }
   const contacts = resume.contacts ?? emptyContacts();
+  const emptyExp: ExperienceEntry = { title: '', company: '', startDate: '', endDate: '', bullets: [] };
+  const emptyEdu: EducationEntry = { institution: '', degree: '', field: '', graduationDate: '' };
+  const emptyLang: LanguageEntry = { language: '', proficiency: '' };
 
   const expLabels: Record<'title' | 'company' | 'startDate' | 'endDate', string> = {
     title: tr.fieldTitle, company: tr.fieldCompany, startDate: tr.fieldStartDate, endDate: tr.fieldEndDate,
@@ -480,6 +526,7 @@ function ResumeEditor({ resume, onChange, tr }: { resume: OptimizedResume; onCha
   const eduLabels: Record<'institution' | 'degree' | 'field' | 'graduationDate', string> = {
     institution: tr.fieldInstitution, degree: tr.fieldDegree, field: tr.fieldField, graduationDate: tr.fieldGraduation,
   };
+  const nth = (name: string, i: number) => (name.trim() ? name.trim() : `#${i + 1}`);
 
   return (
     <div className="space-y-6">
@@ -503,10 +550,10 @@ function ResumeEditor({ resume, onChange, tr }: { resume: OptimizedResume; onCha
           rows={4} className={`${inputCls} p-3 resize-y`} />
       </div>
 
-      <div>
+      <section data-testid="editor-experience">
         <h3 className={sectionLabelCls}>{tr.sectionExperience}</h3>
         {resume.experience.map((exp, i) => (
-          <div key={i} className="border border-gray-200 rounded-xl p-3 sm:p-4 mb-3 space-y-3">
+          <div key={i} data-testid="experience-entry" className="border border-gray-200 rounded-xl p-3 sm:p-4 mb-3 space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {(['title', 'company', 'startDate', 'endDate'] as const).map(f => (
                 <Field key={f} label={expLabels[f]} value={exp[f]} onChange={v => updateExperience(i, f, v)} />
@@ -517,53 +564,84 @@ function ResumeEditor({ resume, onChange, tr }: { resume: OptimizedResume; onCha
               <textarea value={exp.bullets.join('\n')} onChange={e => updateExperience(i, 'bullets', e.target.value.split('\n'))}
                 rows={4} className={`${inputCls} p-3 resize-y`} />
             </label>
+            <div className="flex justify-end">
+              <RemoveButton label={tr.remove} ariaLabel={`${tr.remove}: ${nth(exp.title || exp.company, i)}`}
+                onClick={() => removeAt('experience', i)} testId={`remove-experience-${i}`} />
+            </div>
           </div>
         ))}
-      </div>
+        <AddButton label={tr.addExperience} testId="add-experience"
+          onClick={() => updateField('experience', [...resume.experience, { ...emptyExp }])} />
+      </section>
 
-      <div>
+      <section data-testid="editor-skills">
         <h3 className={sectionLabelCls}>{tr.sectionSkills}</h3>
         {resume.skills.map((group, i) => (
-          <div key={i} className="grid grid-cols-1 sm:grid-cols-[12rem_1fr] gap-3 mb-3">
+          <div key={i} data-testid="skill-group" className="grid grid-cols-1 sm:grid-cols-[12rem_1fr_auto] gap-3 mb-3 sm:items-end">
             <Field label={tr.fieldSkillCategory} value={group.category} onChange={v => updateSkillGroup(i, 'category', v)} />
             <Field label={tr.fieldSkillList} value={group.skills.join(', ')}
               onChange={v => updateSkillGroup(i, 'skills', v.split(',').map(s => s.trim()))} />
+            <div className="flex justify-end sm:pb-1">
+              <RemoveButton label={tr.remove} ariaLabel={`${tr.remove}: ${nth(group.category, i)}`}
+                onClick={() => removeAt('skills', i)} testId={`remove-skills-${i}`} />
+            </div>
           </div>
         ))}
-      </div>
+        <AddButton label={tr.addSkillGroup} testId="add-skills"
+          onClick={() => updateField('skills', [...resume.skills, { category: '', skills: [] }])} />
+      </section>
 
-      <div>
+      <section data-testid="editor-education">
         <h3 className={sectionLabelCls}>{tr.sectionEducation}</h3>
         {resume.education.map((edu, i) => (
-          <div key={i} className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3 border border-gray-200 rounded-xl p-3 sm:p-4">
-            {(['institution', 'degree', 'field', 'graduationDate'] as const).map(f => (
-              <Field key={f} label={eduLabels[f]} value={edu[f]} onChange={v => {
-                const ed = [...resume.education]; ed[i] = { ...ed[i], [f]: v }; updateField('education', ed);
-              }} />
-            ))}
+          <div key={i} data-testid="education-entry" className="mb-3 border border-gray-200 rounded-xl p-3 sm:p-4 space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {(['institution', 'degree', 'field', 'graduationDate'] as const).map(f => (
+                <Field key={f} label={eduLabels[f]} value={edu[f]} onChange={v => {
+                  const ed = [...resume.education]; ed[i] = { ...ed[i], [f]: v }; updateField('education', ed);
+                }} />
+              ))}
+            </div>
+            <div className="flex justify-end">
+              <RemoveButton label={tr.remove} ariaLabel={`${tr.remove}: ${nth(edu.institution, i)}`}
+                onClick={() => removeAt('education', i)} testId={`remove-education-${i}`} />
+            </div>
           </div>
         ))}
+        <AddButton label={tr.addEducation} testId="add-education"
+          onClick={() => updateField('education', [...resume.education, { ...emptyEdu }])} />
+      </section>
+
+      {/* Раздел показывается всегда, даже пустой: сертификат можно вписать вручную (R2-01) */}
+      <div>
+        <label className={sectionLabelCls} htmlFor="editor-certs">{tr.sectionCertifications}</label>
+        <textarea id="editor-certs" data-testid="editor-certs" value={resume.certifications.join('\n')} onChange={e => updateField('certifications', e.target.value.split('\n'))}
+          rows={3} className={`${inputCls} p-3 resize-y`} />
       </div>
 
-      {resume.certifications.length > 0 && (
-        <div>
-          <label className={sectionLabelCls} htmlFor="editor-certs">{tr.sectionCertifications}</label>
-          <textarea id="editor-certs" value={resume.certifications.join('\n')} onChange={e => updateField('certifications', e.target.value.split('\n'))}
-            rows={3} className={`${inputCls} p-3 resize-y`} />
-        </div>
-      )}
-
-      {resume.languages.length > 0 && (
-        <div>
-          <h3 className={sectionLabelCls}>{tr.sectionLanguages}</h3>
-          {resume.languages.map((l, i) => (
-            <div key={i} className="grid grid-cols-1 sm:grid-cols-[12rem_1fr] gap-3 mb-3">
-              <Field label={tr.fieldLanguage} value={l.language}
-                onChange={v => { const ls = [...resume.languages]; ls[i] = { ...ls[i], language: v }; updateField('languages', ls); }} />
-              <Field label={tr.fieldProficiency} value={l.proficiency}
-                onChange={v => { const ls = [...resume.languages]; ls[i] = { ...ls[i], proficiency: v }; updateField('languages', ls); }} />
+      <section data-testid="editor-languages">
+        <h3 className={sectionLabelCls}>{tr.sectionLanguages}</h3>
+        {resume.languages.map((l, i) => (
+          <div key={i} data-testid="language-entry" className="grid grid-cols-1 sm:grid-cols-[12rem_1fr_auto] gap-3 mb-3 sm:items-end">
+            <Field label={tr.fieldLanguage} value={l.language}
+              onChange={v => { const ls = [...resume.languages]; ls[i] = { ...ls[i], language: v }; updateField('languages', ls); }} />
+            <Field label={tr.fieldProficiency} value={l.proficiency}
+              onChange={v => { const ls = [...resume.languages]; ls[i] = { ...ls[i], proficiency: v }; updateField('languages', ls); }} />
+            <div className="flex justify-end sm:pb-1">
+              <RemoveButton label={tr.remove} ariaLabel={`${tr.remove}: ${nth(l.language, i)}`}
+                onClick={() => removeAt('languages', i)} testId={`remove-language-${i}`} />
             </div>
-          ))}
+          </div>
+        ))}
+        <AddButton label={tr.addLanguage} testId="add-language"
+          onClick={() => updateField('languages', [...resume.languages, { ...emptyLang }])} />
+      </section>
+
+      {undo && (
+        <div data-testid="undo-remove" role="status" aria-live="polite"
+          className="fixed bottom-4 left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center gap-3 rounded-xl bg-gray-900 px-4 py-3 text-sm text-white shadow-lg">
+          <span className="flex-1">{tr.removedNotice}</span>
+          <button type="button" onClick={restore} className="font-semibold text-blue-200 underline hover:text-white">{tr.undo}</button>
         </div>
       )}
     </div>

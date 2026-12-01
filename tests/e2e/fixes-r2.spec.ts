@@ -2,6 +2,10 @@
 import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const pdfParse = require('pdf-parse');
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const mammoth = require('mammoth');
 
 const fx = (...p: string[]) => path.resolve('tests/fixtures', ...p);
 const vacancy = (id: string) => fs.readFileSync(fx('vacancies', `${id}.txt`), 'utf8');
@@ -24,6 +28,15 @@ async function optimize(page: Page, resumeFile: string, vacancyId: string, lang 
   await page.getByTestId('optimize-submit').click();
   await page.waitForURL(/\/result/);
   await expect(page.getByTestId('tab-resume')).toBeVisible();
+}
+
+async function download(page: Page, fmt: 'pdf' | 'docx', testId = `export-${fmt}`): Promise<{ text: string; name: string }> {
+  const dl = page.waitForEvent('download');
+  await page.getByTestId(testId).click();
+  const d = await dl;
+  const buf = fs.readFileSync((await d.path())!);
+  const text = fmt === 'pdf' ? (await pdfParse(buf)).text : (await mammoth.extractRawText({ buffer: buf })).value;
+  return { text, name: d.suggestedFilename() };
 }
 
 test('R1-27: правки в редакторе сохраняются после перезагрузки страницы', async ({ page }) => {
@@ -163,4 +176,59 @@ test('R1-25: обучалка — диалог, фокус внутри, Tab н�
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('tutorial')).toHaveCount(0);
   await expect(opener).toBeFocused();
+});
+
+test('R2-01: в редакторе можно добавить и удалить опыт, образование, навыки, язык; сертификаты видны всегда', async ({ page }) => {
+  await optimize(page, 'viktor-senior.pdf', 'senior-logistics-head-ru');
+  await page.getByTestId('tab-resume').click();
+  const exp = page.getByTestId('experience-entry');
+  const before = await exp.count();
+  expect(before).toBeGreaterThan(1);
+
+  // раздел «Сертификаты» есть, хотя в исходном резюме он пуст
+  await expect(page.getByTestId('editor-certs')).toBeVisible();
+  await page.getByTestId('editor-certs').fill('Lean Six Sigma Green Belt, 2019');
+
+  // новое место работы / проект
+  await page.getByTestId('add-experience').click();
+  await expect(exp).toHaveCount(before + 1);
+  const added = exp.last();
+  await added.getByLabel('Должность').fill('Наставник');
+  await added.getByLabel('Компания').fill('Волонтёрский проект «Логистика для НКО»');
+  await added.getByLabel('Достижения и обязанности (по одному на строку)').fill('Провёл 5 бесплатных консультаций');
+
+  // удалить первое место работы и вернуть его
+  const firstTitle = await exp.first().getByLabel('Должность').inputValue();
+  await page.getByTestId('remove-experience-0').click();
+  await expect(exp).toHaveCount(before);
+  await page.getByTestId('undo-remove').getByRole('button').click();
+  await expect(exp).toHaveCount(before + 1);
+  await expect(exp.first().getByLabel('Должность')).toHaveValue(firstTitle);
+
+  // язык: добавить новый, удалить «Английский»
+  const langs = page.getByTestId('language-entry');
+  const langCount = await langs.count();
+  await page.getByTestId('add-language').click();
+  await langs.last().getByLabel('Язык', { exact: true }).fill('Казахский');
+  await langs.last().getByLabel('Уровень').fill('A1');
+  const engIdx = await langs.evaluateAll(els => els.findIndex(el => (el.querySelector('input') as HTMLInputElement).value.includes('Английский')));
+  expect(engIdx).toBeGreaterThanOrEqual(0);
+  await page.getByTestId(`remove-language-${engIdx}`).click();
+  await expect(langs).toHaveCount(langCount);
+
+  // пустое образование и пустая группа навыков в файл не попадают
+  await page.getByTestId('add-education').click();
+  await page.getByTestId('add-skills').click();
+
+  const docx = await download(page, 'docx');
+  expect(docx.text).toContain('Lean Six Sigma Green Belt, 2019');
+  expect(docx.text).toContain('Наставник — Волонтёрский проект «Логистика для НКО»');
+  expect(docx.text).toContain('Провёл 5 бесплатных консультаций');
+  expect(docx.text).toContain(firstTitle);
+  expect(docx.text).toContain('Казахский');
+  expect(docx.text).not.toContain('Английский');
+  const pdf = await download(page, 'pdf');
+  expect(pdf.text).toContain('Lean Six Sigma');
+  expect(pdf.text).toContain('Наставник');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
 });
