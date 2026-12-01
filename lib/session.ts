@@ -1,4 +1,3 @@
-import type { ContactInfo } from '@/types/cv';
 
 /**
  * Ключи и формат данных, которые страницы хранят в sessionStorage (только в этой вкладке браузера,
@@ -17,6 +16,12 @@ export const SOURCE_KEY = 'sourceResume';
 export const FILE_LANG_KEY = 'exportFileLang';
 /** Правки из редактора: { key: отпечаток pipelineResult, resume } (R1-27). */
 export const EDITED_KEY = 'editedResume';
+/**
+ * R2-12: имя и контакты, исправленные в редакторе (ContactEdits из lib/resume-format), — отдельно от результата.
+ * Подставляются в каждый следующий результат, пока пользователь не изменит эти контакты в тексте резюме
+ * или не загрузит другое резюме. Очищаются при «Начать заново» и при замене резюме.
+ */
+export const CONTACT_EDITS_KEY = 'contactEdits';
 
 /** Исходное резюме: текст и откуда он взят (файл или вставленный текст). */
 export type OriginalResume = {
@@ -36,11 +41,6 @@ export type ReuseChoice = {
   original: OriginalResume;
   edited: string;
   job: string;
-  /**
-   * R2-12: имя и контакты, исправленные в редакторе (только если их меняли). Переносятся в результат
-   * для новой вакансии при любом выборе: ИИ контакты не адаптирует, а копирует, так что перенос однозначен.
-   */
-  contacts?: ContactInfo;
 };
 
 /**

@@ -187,9 +187,105 @@ export function wordOverlap(next: string, base: string): number {
   return words.filter(w => known.has(w)).length / words.length;
 }
 
-/** Контакты отличаются (после нормализации): пользователь правил блок «Имя и контакты» (R2-12). */
-export function contactsDiffer(a: Partial<ContactInfo> | null | undefined, b: Partial<ContactInfo> | null | undefined): boolean {
-  return JSON.stringify(normalizeContacts(a)) !== JSON.stringify(normalizeContacts(b));
+/**
+ * R2-12: правки блока «Имя и контакты» из редактора — отдельно от результата, по полям.
+ * from — что стояло в результате до первой правки (то, что взято из резюме), to — что ввёл пользователь.
+ */
+export type ContactField = keyof ContactInfo;
+export type ContactEdit = { from: string; to: string };
+export type ContactEdits = Partial<Record<ContactField, ContactEdit>>;
+
+const CONTACT_FIELDS: ContactField[] = ['fullName', 'location', 'phone', 'email', 'links'];
+
+function contactValue(c: ContactInfo, f: ContactField): string {
+  return f === 'links' ? c.links.join(', ') : c[f];
+}
+
+function splitLinks(v: string): string[] {
+  return v.split(/\s*,\s*/).map(x => x.trim()).filter(Boolean);
+}
+
+/** Значение для сравнения: телефон — только цифры, остальное — без регистра и лишних пробелов. */
+function comparable(f: ContactField, v: string): string {
+  if (f === 'phone') return v.replace(/\D/g, '');
+  const n = (x: string) => x.toLowerCase().replace(/\s+/g, ' ').trim();
+  if (f === 'links') return splitLinks(v).map(n).sort().join('\n');
+  return n(v);
+}
+
+function sameValue(f: ContactField, a: string, b: string): boolean {
+  return comparable(f, a) === comparable(f, b);
+}
+
+/** Значение from всё ещё есть в тексте резюме (пользователь его не менял). */
+function textHas(text: string, f: ContactField, v: string): boolean {
+  if (!comparable(f, v)) return false;
+  if (f === 'phone') {
+    const digits = comparable(f, v);
+    return digits.length >= 7 && text.replace(/\D/g, '').includes(digits);
+  }
+  const hay = text.toLowerCase().replace(/\s+/g, ' ');
+  if (f === 'links') return splitLinks(v).every(l => hay.includes(l.toLowerCase().replace(/\s+/g, ' ').trim()));
+  return hay.includes(comparable(f, v));
+}
+
+/**
+ * Запомнить правки контактов перед «Под другую вакансию». shown — контакты результата (как он пришёл),
+ * edited — контакты в редакторе. Прошлые правки сохраняются, пока поле снова не изменят:
+ * from остаётся исходным значением из резюме, to — последнее, что ввёл пользователь.
+ * Если поле вернули к исходному значению, правка удаляется.
+ */
+export function recordContactEdits(
+  prev: ContactEdits | null | undefined,
+  shown: Partial<ContactInfo> | null | undefined,
+  edited: Partial<ContactInfo> | null | undefined,
+): ContactEdits {
+  const s = normalizeContacts(shown);
+  const e = normalizeContacts(edited);
+  const out: ContactEdits = {};
+  for (const f of CONTACT_FIELDS) {
+    const old = prev?.[f];
+    const sv = contactValue(s, f);
+    const ev = contactValue(e, f);
+    if (sameValue(f, sv, ev)) {
+      if (old) out[f] = old;
+      continue;
+    }
+    const from = old?.from ?? sv;
+    if (!sameValue(f, from, ev)) out[f] = { from, to: ev };
+  }
+  return out;
+}
+
+/**
+ * Подставить правки контактов в новый результат. Правка поля применяется, только если в резюме, которое
+ * отправили, это поле осталось прежним: ИИ вернул прежнее значение (from) или оно по-прежнему есть в тексте.
+ * Если пользователь сам изменил контакт в тексте резюме или загрузил другое резюме, его новый текст важнее:
+ * поле не подменяется, а правка забывается. kept — правки, которые остаются для следующих вакансий.
+ */
+export function applyContactEdits(
+  edits: ContactEdits | null | undefined,
+  contacts: Partial<ContactInfo> | null | undefined,
+  resumeText: string,
+): { contacts: ContactInfo; kept: ContactEdits } {
+  const c = normalizeContacts(contacts);
+  const kept: ContactEdits = {};
+  for (const f of CONTACT_FIELDS) {
+    const edit = edits?.[f];
+    if (!edit || typeof edit.from !== 'string' || typeof edit.to !== 'string') continue;
+    const v = contactValue(c, f);
+    if (sameValue(f, v, edit.to)) { kept[f] = edit; continue; }
+    if (sameValue(f, v, edit.from) || textHas(resumeText, f, edit.from)) {
+      if (f === 'links') c.links = splitLinks(edit.to);
+      else c[f] = edit.to;
+      kept[f] = edit;
+    }
+  }
+  return { contacts: c, kept };
+}
+
+export function hasContactEdits(edits: ContactEdits | null | undefined): boolean {
+  return !!edits && CONTACT_FIELDS.some(f => !!edits[f]);
 }
 
 /**

@@ -6,10 +6,10 @@ import type { PipelineResult, OptimizedResume, ExperienceEntry, SkillGroup, Cont
 import Sidebar from '@/components/Sidebar';
 import Tutorial from '@/components/Tutorial';
 import { t, detectLang, isLang, LANGUAGES, type Lang } from '@/lib/i18n';
-import { contactsDiffer, emptyContacts, exportFileName, fingerprint, guessResumeLang, normalizeContacts, resumeToPlainText, SECTION_HEADING_LINES, tidySourceText } from '@/lib/resume-format';
+import { emptyContacts, exportFileName, fingerprint, guessResumeLang, normalizeContacts, recordContactEdits, resumeToPlainText, type ContactEdits, SECTION_HEADING_LINES, tidySourceText } from '@/lib/resume-format';
 import { pdfUnsupportedChars } from '@/lib/pdf-text';
 import { scoreTone, TONE_STYLE, type Tone } from '@/lib/score';
-import { DRAFT_KEY, EDITED_KEY, FILE_LANG_KEY, RESULT_STATE_KEYS, SOURCE_KEY, readJSON, removeKeys, writeJSON, type Draft, type OriginalResume, type SourceData } from '@/lib/session';
+import { CONTACT_EDITS_KEY, DRAFT_KEY, EDITED_KEY, FILE_LANG_KEY, RESULT_STATE_KEYS, SOURCE_KEY, readJSON, removeKeys, writeJSON, type Draft, type OriginalResume, type SourceData } from '@/lib/session';
 
 type Tab = 'chance' | 'analysis' | 'ats' | 'gap' | 'resume' | 'scores';
 /** Где нажали «Скачать»: вверху страницы, под редактором или на закреплённой панели телефона (R3-03). */
@@ -98,10 +98,6 @@ export default function ResultPage() {
       };
       if (edited) {
         draft.reuseChoice = { original, edited, job: result?.jobAnalysis?.jobTitle ?? '' };
-        // R2-12: исправленные имя и контакты переходят в новый результат при любом выборе
-        if (editableResume && contactsDiffer(editableResume.contacts, result?.optimizedResume?.contacts)) {
-          draft.reuseChoice.contacts = normalizeContacts(editableResume.contacts);
-        }
       }
     } else if (edited) {
       // исходный текст недоступен (хранилище очищено) — остаётся только версия с правками
@@ -110,12 +106,19 @@ export default function ResultPage() {
       draft = { inputMode: original.inputMode, resumeText: '', fileName: '', jobDescription: '', extraFiles };
     }
     writeJSON(DRAFT_KEY, draft);
+    // R2-12: правки «Имя и контакты» хранятся отдельно от результата и копятся от вакансии к вакансии:
+    // прошлые правки остаются, даже если в этот раз контакты не трогали (они уже подставлены в результат).
+    if (editableResume) {
+      const edits = recordContactEdits(readJSON<ContactEdits>(CONTACT_EDITS_KEY), result?.optimizedResume?.contacts, editableResume.contacts);
+      if (Object.keys(edits).length) writeJSON(CONTACT_EDITS_KEY, edits);
+      else removeKeys([CONTACT_EDITS_KEY]);
+    }
     router.push('/');
   }
 
   /** «Начать заново»: пустая форма, правки и выбор языка файла прошлого результата тоже удаляются (R2-07). */
   function startOver() {
-    removeKeys([DRAFT_KEY, SOURCE_KEY, ...RESULT_STATE_KEYS]);
+    removeKeys([DRAFT_KEY, SOURCE_KEY, CONTACT_EDITS_KEY, ...RESULT_STATE_KEYS]);
     router.push('/');
   }
 

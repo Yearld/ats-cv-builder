@@ -150,6 +150,7 @@ export const t = {
     reuseEdited: (job: string) => job ? `The version for the previous job “${job}”, with your edits` : "The version for the previous job, with your edits",
     reuseEditedHint: "Wording from the previous adaptation will carry over. The “before → after” comparison is still made against your original resume.",
     reuseNext: "Paste the next job description below.",
+    reuseContactsKept: "The name and contacts you corrected in the editor will be used in the new result. If you change them in the resume text, your new text wins.",
     // R1-28: почему можно доверить резюме (только то, что правда в коде: сервер ничего не хранит, текст уходит в Anthropic API)
     trustPoints: [
       "The AI is instructed not to add experience that is not in your resume, and new words are highlighted in the “before → after” comparison so you can check them",
@@ -342,6 +343,7 @@ export const t = {
     reuseEdited: (job: string) => job ? `La versión para la oferta anterior «${job}», con tus cambios` : "La versión para la oferta anterior, con tus cambios",
     reuseEditedHint: "Se mantendrá la redacción de la adaptación anterior. La comparación «antes → después» se sigue haciendo con tu currículum original.",
     reuseNext: "Pega abajo la siguiente oferta.",
+    reuseContactsKept: "El nombre y los contactos que corregiste en el editor se usarán en el nuevo resultado. Si los cambias en el texto del currículum, se usará tu nuevo texto.",
     trustPoints: [
       "La IA tiene la instrucción de no añadir experiencia que no esté en tu currículum, y las palabras nuevas se resaltan en la comparación «antes → después» para que las revises",
       'Revisas y editas el texto antes de descargarlo',
@@ -525,6 +527,7 @@ export const t = {
     reuseEdited: (job: string) => job ? `La version pour l'offre précédente « ${job} », avec vos modifications` : "La version pour l'offre précédente, avec vos modifications",
     reuseEditedHint: "Les formulations de l'adaptation précédente seront reprises. La comparaison « avant → après » reste faite avec votre CV d'origine.",
     reuseNext: "Collez ci-dessous l'offre suivante.",
+    reuseContactsKept: "Le nom et les coordonnées corrigés dans l'éditeur seront repris dans le nouveau résultat. Si vous les modifiez dans le texte du CV, c'est votre nouveau texte qui compte.",
     trustPoints: [
       "L'IA a pour consigne de ne pas ajouter d'expérience absente de votre CV, et les mots nouveaux sont surlignés dans la comparaison « avant → après » pour que vous les vérifiiez",
       'Vous relisez et modifiez le texte avant le téléchargement',
@@ -718,6 +721,7 @@ export const t = {
     reuseEdited: (job: string) => job ? `Версия под прошлую вакансию «${job}» с вашими правками` : "Версия под прошлую вакансию с вашими правками",
     reuseEditedHint: "Формулировки прошлой адаптации перейдут в новую. Сравнение «было → стало» всё равно будет с исходным резюме.",
     reuseNext: "Вставьте ниже текст следующей вакансии.",
+    reuseContactsKept: "Имя и контакты, исправленные в редакторе, подставятся в новый результат. Если измените их в тексте резюме, возьмём ваш новый текст.",
     trustPoints: [
       "ИИ получает указание не добавлять опыт, которого нет в вашем резюме, а новые слова подсвечиваются в сравнении «было → стало», чтобы вы их проверили",
       'Вы проверяете и правите текст перед скачиванием',

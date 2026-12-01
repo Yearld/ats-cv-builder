@@ -3,7 +3,7 @@ import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { t } from '../../lib/i18n';
-import { tidySourceText, wordOverlap, SECTION_HEADING_LINES } from '../../lib/resume-format';
+import { applyContactEdits, recordContactEdits, tidySourceText, wordOverlap, SECTION_HEADING_LINES } from '../../lib/resume-format';
 
 const fx = (...p: string[]) => path.resolve('tests/fixtures', ...p);
 const vacancy = (id: string) => fs.readFileSync(fx('vacancies', `${id}.txt`), 'utf8');
@@ -61,12 +61,104 @@ test('R2-12: при «Исходном резюме» имя и контакты
   // исходное резюме не перезаписано (R1-26)
   expect(await sourceText(page)).toContain('+7 700 000 00 00');
 
-  // второй круг: без правок контактов ничего не подставляется, контакты из результата остаются
+  // R2-12 (QA R3): третья вакансия без новых правок — исправленные контакты по-прежнему подставляются
+  // (раньше здесь закреплялся возврат к «+7 700 000 00 00»: это и был баг)
+  await page.getByTestId('new-vacancy').click();
+  await page.waitForURL(u => !u.pathname.startsWith('/result'));
+  await expect(page.getByTestId('reuse-contacts-note')).toContainText('Имя и контакты, исправленные в редакторе, подставятся');
+  await submit(page, 'young-smm-junior');
+  await page.getByTestId('tab-resume').click();
+  await expect(page.getByTestId('contact-phone')).toHaveValue('+7 700 111 22 33');
+  await expect(page.getByTestId('contact-fullName')).toHaveValue('Алия Сейткали-Новая');
+
+  // четвёртая: ещё одна правка (e-mail) добавляется к прежним, а не заменяет их
+  await page.getByTestId('contact-email').fill('aliya.r3@mail.test');
+  await page.getByTestId('new-vacancy').click();
+  await page.waitForURL(u => !u.pathname.startsWith('/result'));
+  await submit(page, 'young-data-intern');
+  await page.getByTestId('tab-resume').click();
+  await expect(page.getByTestId('contact-phone')).toHaveValue('+7 700 111 22 33');
+  await expect(page.getByTestId('contact-fullName')).toHaveValue('Алия Сейткали-Новая');
+  await expect(page.getByTestId('contact-email')).toHaveValue('aliya.r3@mail.test');
+  expect(await sourceText(page)).toContain('+7 700 000 00 00');
+});
+
+test('R2-12: контакты, которые пользователь сам изменил в тексте резюме на главной, важнее старых правок из редактора', async ({ page }) => {
+  await openHome(page, 'ru');
+  await page.getByRole('button', { name: t.ru.pasteText }).click();
+  await page.getByTestId('resume-text').fill(fs.readFileSync(fx('resumes', 'aliya-young.txt'), 'utf8'));
+  await submit(page, 'young-smm-junior');
+  await page.getByTestId('tab-resume').click();
+  await page.getByTestId('contact-email').fill('editor@mail.test');
+  await page.getByTestId('contact-phone').fill('+7 700 111 22 33');
+
+  await page.getByTestId('new-vacancy').click();
+  await page.waitForURL(u => !u.pathname.startsWith('/result'));
+  await expect(page.getByTestId('reuse-original')).toBeChecked();
+  const textarea = page.getByTestId('resume-text');
+  await textarea.fill((await textarea.inputValue()).replace('aliya.example@mail.test', 'home-typed@mail.test'));
+  await expect(page.getByTestId('reuse-original')).toBeChecked();
+  await submit(page, 'young-data-intern');
+  await page.getByTestId('tab-resume').click();
+  // e-mail — тот, что пользователь ввёл последним (в тексте), а не из прошлого редактора
+  await expect(page.getByTestId('contact-email')).toHaveValue('home-typed@mail.test');
+  // телефон в тексте не трогали — правка из редактора сохраняется
+  await expect(page.getByTestId('contact-phone')).toHaveValue('+7 700 111 22 33');
+
+  // и дальше старый e-mail из редактора не возвращается
   await page.getByTestId('new-vacancy').click();
   await page.waitForURL(u => !u.pathname.startsWith('/result'));
   await submit(page, 'young-smm-junior');
   await page.getByTestId('tab-resume').click();
+  await expect(page.getByTestId('contact-email')).not.toHaveValue('editor@mail.test');
+  await expect(page.getByTestId('contact-phone')).toHaveValue('+7 700 111 22 33');
+});
+
+test('R2-12: новый файл резюме на главной — правки контактов из прошлого редактора не подставляются', async ({ page }) => {
+  await optimize(page, 'aliya-young.docx', 'young-smm-junior');
+  await page.getByTestId('tab-resume').click();
+  await page.getByTestId('contact-phone').fill('+7 700 111 22 33');
+  await page.getByTestId('new-vacancy').click();
+  await page.waitForURL(u => !u.pathname.startsWith('/result'));
+  await expect(page.getByTestId('reuse-contacts-note')).toBeVisible();
+  const parsed = page.waitForResponse(r => r.url().includes('/api/parse'));
+  await page.getByTestId('resume-file').setInputFiles(fx('resumes', 'aliya-young.pdf'));
+  expect((await parsed).status()).toBe(200);
+  await expect(page.getByTestId('reuse-contacts-note')).toHaveCount(0);
+  await submit(page, 'young-data-intern');
+  await page.getByTestId('tab-resume').click();
   await expect(page.getByTestId('contact-phone')).toHaveValue('+7 700 000 00 00');
+});
+
+test('R2-12: правки контактов копятся по полям и уступают тексту резюме (unit)', () => {
+  const ai = { fullName: 'Алия Сейткали', location: 'Алматы', phone: '+7 700 000 00 00', email: 'aliya.example@mail.test', links: ['t.me/aliya_example'] };
+  const text = fs.readFileSync(fx('resumes', 'aliya-young.txt'), 'utf8');
+  // круг 1: исправлен телефон
+  const e1 = recordContactEdits(null, ai, { ...ai, phone: '+7 700 111 22 33' });
+  expect(e1).toEqual({ phone: { from: '+7 700 000 00 00', to: '+7 700 111 22 33' } });
+  // круг 2: ИИ снова взял телефон из текста (в другом формате) — правка подставлена и остаётся
+  const r2 = applyContactEdits(e1, { ...ai, phone: '+7 (700) 000-00-00' }, text);
+  expect(r2.contacts.phone).toBe('+7 700 111 22 33');
+  expect(r2.kept).toEqual(e1);
+  // круг 2 без новых правок: прежняя правка не теряется (раньше сравнивали с уже подставленным результатом)
+  const e2 = recordContactEdits(r2.kept, r2.contacts, r2.contacts);
+  expect(e2).toEqual(e1);
+  const r3 = applyContactEdits(e2, ai, text);
+  expect(r3.contacts.phone).toBe('+7 700 111 22 33');
+  // пользователь сам изменил телефон в тексте — его текст важнее, правка забывается
+  const typed = text.replace('+7 700 000 00 00', '+7 777 555 44 33');
+  const r4 = applyContactEdits(e2, { ...ai, phone: '+7 777 555 44 33' }, typed);
+  expect(r4.contacts.phone).toBe('+7 777 555 44 33');
+  expect(r4.kept).toEqual({});
+  // другое резюме — ничего не подставляется
+  const v = fs.readFileSync(fx('resumes', 'viktor-senior.txt'), 'utf8');
+  const r5 = applyContactEdits(e2, { ...ai, fullName: 'Виктор Петренко', phone: '+7 900 000 00 00' }, v);
+  expect(r5.contacts.phone).toBe('+7 900 000 00 00');
+  // поле вернули к исходному значению — правки больше нет
+  expect(recordContactEdits(e2, r3.contacts, ai)).toEqual({});
+  // версия с правками: ИИ уже вернул исправленное значение — правка сохраняется для следующих кругов
+  const r6 = applyContactEdits(e2, { ...ai, phone: '+7 700 111 22 33' }, 'Алия\n+7 700 111 22 33');
+  expect(r6.kept).toEqual(e1);
 });
 
 test('R2-12: при «Версии с правками» контакты тоже сохраняются', async ({ page }) => {

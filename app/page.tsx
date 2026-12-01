@@ -5,8 +5,8 @@ import { useRouter } from 'next/navigation';
 import Sidebar from '@/components/Sidebar';
 import Tutorial from '@/components/Tutorial';
 import { t, LANGUAGES, detectLang, type Lang } from '@/lib/i18n';
-import { wordOverlap } from '@/lib/resume-format';
-import { DRAFT_KEY, RESULT_STATE_KEYS, SOURCE_KEY, readJSON, removeKeys, writeJSON, type Draft, type ReuseChoice, type SourceData } from '@/lib/session';
+import { applyContactEdits, hasContactEdits, wordOverlap, type ContactEdits } from '@/lib/resume-format';
+import { CONTACT_EDITS_KEY, DRAFT_KEY, RESULT_STATE_KEYS, SOURCE_KEY, readJSON, removeKeys, writeJSON, type Draft, type ReuseChoice, type SourceData } from '@/lib/session';
 
 const MAX_EXTRA_FILES = 3;
 const ACCEPT = '.pdf,.docx,.png,.jpg,.jpeg';
@@ -43,6 +43,8 @@ export default function HomePage() {
   const [reuse, setReuse] = useState<Draft['reuse']>(undefined);
   // R1-26: выбор «исходное резюме / версия под прошлую вакансию с правками»
   const [reuseChoice, setReuseChoice] = useState<ReuseChoice | null>(null);
+  // R2-12: есть ли сохранённые правки контактов из редактора (подставятся в следующий результат)
+  const [contactEditsSaved, setContactEditsSaved] = useState(false);
   const [draftReady, setDraftReady] = useState(false);
   // R2-13: сколько секунд идёт оптимизация
   const [elapsed, setElapsed] = useState(0);
@@ -77,6 +79,7 @@ export default function HomePage() {
         setReuseChoice(d.reuseChoice?.original && typeof d.reuseChoice.edited === 'string' ? d.reuseChoice : null);
       }
     }
+    setContactEditsSaved(hasContactEdits(readJSON<ContactEdits>(CONTACT_EDITS_KEY)));
     setDraftReady(true);
   }, []);
 
@@ -112,6 +115,9 @@ export default function HomePage() {
   function forgetReuse() {
     setReuse(undefined);
     setReuseChoice(null);
+    // R2-12: правки контактов относились к прошлому резюме
+    removeKeys([CONTACT_EDITS_KEY]);
+    setContactEditsSaved(false);
   }
 
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
@@ -226,9 +232,16 @@ export default function HomePage() {
       });
       const data = await res.json();
       if (data.error) { setError(data.error); return; }
-      // R2-12: имя и контакты, исправленные в редакторе прошлого результата, переходят в новый при любом выборе.
-      // ИИ контакты не адаптирует, а копирует из резюме, поэтому подстановка однозначна.
-      if (reuseChoice?.contacts && data.optimizedResume) data.optimizedResume.contacts = reuseChoice.contacts;
+      // R2-12: имя и контакты, исправленные в редакторе прошлых результатов, переходят в каждый следующий
+      // (ИИ контакты не адаптирует, а копирует из резюме). Поле не подменяется, если пользователь сам изменил
+      // его в тексте резюме или загрузил другое резюме: тогда его новый текст важнее, а правка забывается.
+      const contactEdits = readJSON<ContactEdits>(CONTACT_EDITS_KEY);
+      if (hasContactEdits(contactEdits) && data.optimizedResume) {
+        const applied = applyContactEdits(contactEdits, data.optimizedResume.contacts, resumeText);
+        data.optimizedResume.contacts = applied.contacts;
+        if (hasContactEdits(applied.kept)) writeJSON(CONTACT_EDITS_KEY, applied.kept);
+        else removeKeys([CONTACT_EDITS_KEY]);
+      }
       try {
         const usage = JSON.parse(localStorage.getItem('usage') || '{"total":0,"used":0}');
         usage.used += 1;
@@ -347,12 +360,14 @@ export default function HomePage() {
                       </span>
                     </label>
                   ))}
+                  {contactEditsSaved && <p data-testid="reuse-contacts-note" className="mt-1">{tr.reuseContactsKept}</p>}
                   <p className="mt-1">{tr.reuseNext}</p>
                 </fieldset>
               ) : reuse && resumeText.trim() && (
                 <div data-testid="reuse-notice" role="status"
                   className="mb-3 bg-blue-50 border border-blue-200 rounded-lg p-3 text-blue-900 text-sm">
                   {reuse === 'edited' ? tr.reuseNoticeEdited : tr.reuseNotice}
+                  {contactEditsSaved && <p data-testid="reuse-contacts-note" className="mt-1">{tr.reuseContactsKept}</p>}
                 </div>
               )}
               <div className="flex gap-2 mb-3">
