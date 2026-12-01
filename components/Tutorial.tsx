@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Lang } from '@/lib/i18n';
 
 const STEPS: Record<Lang, { title: string; desc: string }[]> = {
@@ -47,6 +47,41 @@ export default function Tutorial({ onClose, asPanel, lang = 'en' }: TutorialProp
   const [step, setStep] = useState(0);
   const steps = STEPS[lang];
   const nav = NAV[lang];
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const primaryRef = useRef<HTMLButtonElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  // R1-25: модальное окно — фокус переходит внутрь, Tab не уходит за окно, Escape закрывает,
+  // после закрытия фокус возвращается туда, где был (например, на «Открыть меню»).
+  useEffect(() => {
+    if (asPanel) return;
+    const previous = document.activeElement as HTMLElement | null;
+    // после закрытия меню фокус сначала возвращается на «Открыть меню» — переводим его в окно следующим тиком
+    const timer = setTimeout(() => primaryRef.current?.focus(), 0);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.preventDefault(); onCloseRef.current(); return; }
+      if (e.key !== 'Tab' || !dialogRef.current) return;
+      const items = Array.from(dialogRef.current.querySelectorAll<HTMLElement>('button:not([disabled])'));
+      if (items.length === 0) return;
+      const first = items[0], last = items[items.length - 1];
+      const active = document.activeElement;
+      if (!dialogRef.current.contains(active)) { e.preventDefault(); first.focus(); }
+      else if (e.shiftKey && active === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('keydown', onKey);
+      if (previous && previous !== document.body && document.contains(previous)) previous.focus();
+    };
+  }, [asPanel]);
+
+  // При переходе между шагами фокус остаётся на основной кнопке
+  useEffect(() => {
+    if (!asPanel && dialogRef.current?.contains(document.activeElement)) primaryRef.current?.focus();
+  }, [step, asPanel]);
 
   if (asPanel) {
     return (
@@ -69,7 +104,8 @@ export default function Tutorial({ onClose, asPanel, lang = 'en' }: TutorialProp
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="tutorial-title" data-testid="tutorial"
+        className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6">
         <div className="flex gap-1.5 justify-center mb-6">
           {steps.map((_, i) => (
             <div key={i} className={`h-1.5 rounded-full transition-all ${i === step ? 'w-6 bg-blue-600' : 'w-1.5 bg-gray-200'}`} />
@@ -80,7 +116,7 @@ export default function Tutorial({ onClose, asPanel, lang = 'en' }: TutorialProp
           <p className="text-xs font-medium text-blue-600 uppercase tracking-wide mb-1">
             {nav.step} {step + 1} {nav.of} {steps.length}
           </p>
-          <h2 className="text-xl font-bold text-gray-900 mb-2">{current.title}</h2>
+          <h2 id="tutorial-title" className="text-xl font-bold text-gray-900 mb-2">{current.title}</h2>
           <p className="text-gray-700 text-sm leading-relaxed">{current.desc}</p>
         </div>
         <div className="flex gap-2">
@@ -90,7 +126,7 @@ export default function Tutorial({ onClose, asPanel, lang = 'en' }: TutorialProp
               {nav.back}
             </button>
           )}
-          <button onClick={() => isLast ? onClose() : setStep(s => s + 1)}
+          <button ref={primaryRef} onClick={() => isLast ? onClose() : setStep(s => s + 1)}
             className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold">
             {isLast ? nav.start : nav.next}
           </button>

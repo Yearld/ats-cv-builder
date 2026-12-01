@@ -115,3 +115,52 @@ test('R1-28: на главной есть причины доверить рез
     expect(src, f).not.toMatch(/writeFile|appendFile|createWriteStream|prisma|mongodb|redis|@vercel\/kv|supabase|console\.log/);
   }
 });
+
+test('R1-29: обучалка без «99% компаний» и запугивания, по-русски «ИИ», а не «AI»', async ({ page }) => {
+  const src = fs.readFileSync(path.resolve('components/Tutorial.tsx'), 'utf8');
+  expect(src).not.toMatch(/99\s?%|мгновенно|instantly|al instante|instantanément|ATS-систем/);
+  await page.goto('/');
+  await page.evaluate(() => { localStorage.setItem('lang', 'ru'); localStorage.removeItem('tutorialSeen'); });
+  await page.reload();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Что такое ATS?');
+  await expect(dialog).toContainText('Многие компании сначала пропускают резюме через программу отбора (ATS)');
+  const texts: string[] = [];
+  for (let i = 0; i < 4; i++) {
+    texts.push(await dialog.innerText());
+    await dialog.getByRole('button', { name: 'Далее', exact: true }).click();
+  }
+  texts.push(await dialog.innerText());
+  const all = texts.join('\n');
+  expect(all).not.toMatch(/\bAI\b/);
+  expect(all).toContain('ИИ');
+});
+
+test('R1-25: обучалка — диалог, фокус внутри, Tab не уходит наружу, Escape закрывает', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => { localStorage.setItem('lang', 'ru'); localStorage.removeItem('tutorialSeen'); });
+  await page.reload();
+  const dialog = page.getByRole('dialog', { name: 'Что такое ATS?' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveAttribute('aria-modal', 'true');
+  await expect(dialog.getByRole('button', { name: 'Далее', exact: true })).toBeFocused();
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press('Tab');
+    expect(await dialog.evaluate(el => el.contains(document.activeElement))).toBe(true);
+  }
+  await page.keyboard.press('Shift+Tab');
+  expect(await dialog.evaluate(el => el.contains(document.activeElement))).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('tutorial')).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem('tutorialSeen'))).toBe('1');
+
+  // из меню «Как пользоваться»: фокус в обучалке, после Escape — на «Открыть меню», затемнения нет
+  const opener = page.getByRole('button', { name: 'Открыть меню' });
+  await opener.click();
+  await page.getByTestId('sidebar').getByRole('button', { name: /Как пользоваться/ }).click();
+  await expect(page.getByTestId('tutorial')).toBeVisible();
+  await expect(page.getByTestId('tutorial').getByRole('button', { name: 'Далее', exact: true })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('tutorial')).toHaveCount(0);
+  await expect(opener).toBeFocused();
+});
