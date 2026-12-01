@@ -1,0 +1,84 @@
+// Регрессионные тесты на исправления круга 4 (docs/agent-loop/registry.md: R3-09…R3-12).
+import { test, expect, type Page } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
+import { t } from '../../lib/i18n';
+import { applyContactEdits } from '../../lib/resume-format';
+
+const fx = (...p: string[]) => path.resolve('tests/fixtures', ...p);
+const vacancy = (id: string) => fs.readFileSync(fx('vacancies', `${id}.txt`), 'utf8');
+const aliyaText = () => fs.readFileSync(fx('resumes', 'aliya-young.txt'), 'utf8');
+const viktorText = () => fs.readFileSync(fx('resumes', 'viktor-senior.txt'), 'utf8');
+
+async function openHome(page: Page, lang = 'ru') {
+  await page.goto('/');
+  await page.evaluate(l => {
+    localStorage.setItem('lang', l);
+    localStorage.setItem('tutorialSeen', '1');
+  }, lang);
+  await page.reload();
+}
+
+async function submit(page: Page, vacancyId: string) {
+  await page.getByTestId('job-description').fill(vacancy(vacancyId));
+  await page.getByTestId('optimize-submit').click();
+  await page.waitForURL(/\/result/);
+  await expect(page.getByTestId('tab-resume')).toBeVisible();
+}
+
+async function optimizeText(page: Page, text: string, vacancyId: string) {
+  await openHome(page, 'ru');
+  await page.getByRole('button', { name: t.ru.pasteText }).click();
+  await page.getByTestId('resume-text').fill(text);
+  await submit(page, vacancyId);
+}
+
+async function newVacancy(page: Page) {
+  await page.getByTestId('new-vacancy').click();
+  await page.waitForURL(u => !u.pathname.startsWith('/result'));
+}
+
+test('R3-09: город изменён в тексте резюме, хотя прежний ещё есть в опыте — берём новый текст, а не старую правку', async ({ page }) => {
+  // прежний город встречается не только в шапке, но и в тексте ниже
+  const text = aliyaText().replace('люблю делать контент', 'живу в городе Алматы, люблю делать контент');
+  expect(text.match(/Алматы/g)?.length).toBe(2);
+  await optimizeText(page, text, 'young-smm-junior');
+  await page.getByTestId('tab-resume').click();
+  await expect(page.getByTestId('contact-location')).toHaveValue('Алматы');
+  await page.getByTestId('contact-location').fill('Астана');
+
+  await newVacancy(page);
+  await expect(page.getByTestId('reuse-original')).toBeChecked();
+  const textarea = page.getByTestId('resume-text');
+  await textarea.fill((await textarea.inputValue()).replace('Алматы ·', 'Шымкент ·'));
+  await submit(page, 'young-data-intern');
+  await page.getByTestId('tab-resume').click();
+  await expect(page.getByTestId('contact-location')).toHaveValue('Шымкент');
+
+  // и старая правка («Астана») больше не возвращается
+  await newVacancy(page);
+  await submit(page, 'young-smm-junior');
+  await page.getByTestId('tab-resume').click();
+  await expect(page.getByTestId('contact-location')).toHaveValue('Шымкент');
+});
+
+test('R3-09: правка применяется, только если ИИ вернул прежнее значение или пустое поле (unit)', () => {
+  const ai = { fullName: 'Алия Сейткали', location: 'Алматы', phone: '+7 700 000 00 00', email: 'aliya.example@mail.test', links: [] };
+  const edits = { location: { from: 'Алматы', to: 'Астана' } };
+  const text = 'Алия Сейткали\nШымкент · +7 700 000 00 00\n\nОпыт работы\nSMM-стажёр, Алматы';
+  // ИИ вернул третье значение — пользователь изменил город в тексте: правку не применяем и забываем
+  const third = applyContactEdits(edits, { ...ai, location: 'Шымкент' }, text);
+  expect(third.contacts.location).toBe('Шымкент');
+  expect(third.kept).toEqual({});
+  // ИИ вернул прежнее значение — правка применяется
+  const same = applyContactEdits(edits, ai, text);
+  expect(same.contacts.location).toBe('Астана');
+  expect(same.kept).toEqual(edits);
+  // ИИ поле не заполнил, а прежнее значение есть в тексте — правка применяется
+  const empty = applyContactEdits(edits, { ...ai, location: '' }, text);
+  expect(empty.contacts.location).toBe('Астана');
+  // ИИ поле не заполнил и прежнего значения в тексте нет — ничего не подставляем
+  const gone = applyContactEdits(edits, { ...ai, location: '' }, 'Алия Сейткали\n+7 700 000 00 00');
+  expect(gone.contacts.location).toBe('');
+  expect(gone.kept).toEqual({});
+});

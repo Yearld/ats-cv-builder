@@ -259,7 +259,8 @@ export function recordContactEdits(
 
 /**
  * Подставить правки контактов в новый результат. Правка поля применяется, только если в резюме, которое
- * отправили, это поле осталось прежним: ИИ вернул прежнее значение (from) или оно по-прежнему есть в тексте.
+ * отправили, это поле осталось прежним: ИИ вернул прежнее значение (from) или вернул поле пустым,
+ * а прежнее значение по-прежнему есть в тексте (R3-09).
  * Если пользователь сам изменил контакт в тексте резюме или загрузил другое резюме, его новый текст важнее:
  * поле не подменяется, а правка забывается. kept — правки, которые остаются для следующих вакансий.
  */
@@ -275,7 +276,11 @@ export function applyContactEdits(
     if (!edit || typeof edit.from !== 'string' || typeof edit.to !== 'string') continue;
     const v = contactValue(c, f);
     if (sameValue(f, v, edit.to)) { kept[f] = edit; continue; }
-    if (sameValue(f, v, edit.from) || textHas(resumeText, f, edit.from)) {
+    // R3-09: ИИ вернул третье значение (не from и не to) — пользователь изменил поле в тексте резюме,
+    // даже если прежнее значение ещё встречается в другом месте (город в записи опыта). Его текст важнее.
+    // Наличие from в тексте проверяется, только если ИИ поле не заполнил.
+    const empty = !comparable(f, v);
+    if (sameValue(f, v, edit.from) || (empty && textHas(resumeText, f, edit.from))) {
       if (f === 'links') c.links = splitLinks(edit.to);
       else c[f] = edit.to;
       kept[f] = edit;
