@@ -76,3 +76,19 @@ test('R2-09: у «Языка файла» подпись, что текст не
   await expect(page.getByTestId('export-lang-bottom-hint')).toHaveText(t.ru.fileLanguageHint);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
 });
+
+test('R2-10: пункты доверия без абсолютной гарантии и честно про изображения (4 языка)', async ({ page }) => {
+  for (const l of ['en', 'es', 'fr', 'ru'] as const) {
+    const [p1, , p3] = t[l].trustPoints;
+    // нет обещаний «только факты» / «без выдуманного опыта» — это указание ИИ, а не гарантия
+    expect(p1).not.toMatch(/only rewrites|solo reescribe|ne reformule que|только факты|Без выдуманного|No invented|Aucune expérience inventée|Sin experiencia inventada/i);
+    expect(p3).toContain('Anthropic');
+    expect(p3).toMatch(/PNG/);
+  }
+  expect(t.ru.trustPoints[0]).toContain('указание');
+  expect(t.ru.trustPoints[0]).toContain('сравнении');
+  await openHome(page, 'ru');
+  const list = page.getByTestId('trust-points');
+  await expect(list).toContainText('ИИ получает указание не добавлять опыт');
+  await expect(list).toContainText('для файлов PNG и JPG — самим изображением');
+});

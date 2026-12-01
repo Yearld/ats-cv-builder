@@ -115,7 +115,7 @@ test('R1-28: на главной есть причины доверить рез
   await openHome(page, 'ru');
   const list = page.getByTestId('trust-points');
   await expect(list).toBeVisible();
-  await expect(list).toContainText('Без выдуманного опыта');
+  await expect(list).toContainText('не добавлять опыт, которого нет в вашем резюме');
   await expect(list).toContainText('Вы проверяете и правите текст');
   await expect(list).toContainText('Резюме не сохраняется на нашем сервере');
   await expect(list).toContainText('Anthropic');

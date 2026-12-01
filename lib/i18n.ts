@@ -146,9 +146,9 @@ export const t = {
     reuseNoticeEdited: "Your resume is loaded together with your edits from the editor. Paste the next job description below.",
     // R1-28: почему можно доверить резюме (только то, что правда в коде: сервер ничего не хранит, текст уходит в Anthropic API)
     trustPoints: [
-      'No invented experience: the AI only rewrites facts from your resume',
+      "The AI is instructed not to add experience that is not in your resume, and new words are highlighted in the “before → after” comparison so you can check them",
       'You review and edit the text before downloading',
-      'We do not store your resume on our server. For processing, the text is sent to the AI service Anthropic (Claude); the result stays only in this browser tab',
+      "We do not store your resume on our server. For processing, it is sent to the AI service Anthropic (Claude): as text, or for PNG/JPG files, as the image itself. The result stays only in this browser tab",
     ],
     // R2-01: добавить и удалить записи в редакторе
     addExperience: "Add experience (job, project, volunteering)",
@@ -304,9 +304,9 @@ export const t = {
     reuseNotice: "Tu currículum ya está cargado. Pega abajo la siguiente oferta.",
     reuseNoticeEdited: "Tu currículum está cargado junto con tus cambios del editor. Pega abajo la siguiente oferta.",
     trustPoints: [
-      'Sin experiencia inventada: la IA solo reescribe los datos de tu currículum',
+      "La IA tiene la instrucción de no añadir experiencia que no esté en tu currículum, y las palabras nuevas se resaltan en la comparación «antes → después» para que las revises",
       'Revisas y editas el texto antes de descargarlo',
-      'No guardamos tu currículum en nuestro servidor. Para procesarlo, el texto se envía al servicio de IA Anthropic (Claude); el resultado queda solo en esta pestaña del navegador',
+      "No guardamos tu currículum en nuestro servidor. Para procesarlo, se envía al servicio de IA Anthropic (Claude): como texto o, si es PNG/JPG, la propia imagen. El resultado se queda solo en esta pestaña del navegador",
     ],
     addExperience: "Añadir experiencia (empleo, proyecto, voluntariado)",
     addEducation: "Añadir formación",
@@ -459,9 +459,9 @@ export const t = {
     reuseNotice: "Votre CV est déjà chargé. Collez ci-dessous l'offre suivante.",
     reuseNoticeEdited: "Votre CV est chargé avec vos modifications de l'éditeur. Collez ci-dessous l'offre suivante.",
     trustPoints: [
-      "Aucune expérience inventée : l'IA ne reformule que les faits de votre CV",
+      "L'IA a pour consigne de ne pas ajouter d'expérience absente de votre CV, et les mots nouveaux sont surlignés dans la comparaison « avant → après » pour que vous les vérifiiez",
       'Vous relisez et modifiez le texte avant le téléchargement',
-      "Votre CV n'est pas conservé sur notre serveur. Pour le traitement, le texte est transmis au service d'IA Anthropic (Claude) ; le résultat reste uniquement dans cet onglet du navigateur",
+      "Nous ne conservons pas votre CV sur notre serveur. Pour le traitement, il est envoyé au service d'IA Anthropic (Claude) : sous forme de texte ou, pour les fichiers PNG/JPG, l'image elle-même. Le résultat reste uniquement dans cet onglet du navigateur",
     ],
     addExperience: "Ajouter une expérience (emploi, projet, bénévolat)",
     addEducation: "Ajouter une formation",
@@ -624,9 +624,9 @@ export const t = {
     reuseNotice: "Ваше резюме уже загружено. Вставьте ниже текст следующей вакансии.",
     reuseNoticeEdited: "Ваше резюме загружено вместе с правками из редактора. Вставьте ниже текст следующей вакансии.",
     trustPoints: [
-      'Без выдуманного опыта: ИИ переписывает только факты из вашего резюме',
+      "ИИ получает указание не добавлять опыт, которого нет в вашем резюме, а новые слова подсвечиваются в сравнении «было → стало», чтобы вы их проверили",
       'Вы проверяете и правите текст перед скачиванием',
-      'Резюме не сохраняется на нашем сервере. Для обработки текст передаётся ИИ-сервису Anthropic (Claude), результат хранится только в этой вкладке браузера',
+      "Резюме не сохраняется на нашем сервере. Для обработки оно передаётся ИИ-сервису Anthropic (Claude): текстом, а для файлов PNG и JPG — самим изображением. Результат хранится только в этой вкладке браузера",
     ],
     addExperience: "Добавить опыт (работа, проект, волонтёрство)",
     addEducation: "Добавить образование",
