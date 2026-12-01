@@ -306,9 +306,11 @@ export default function HomePage() {
               {extraFiles.map((f, i) => (
                 <div key={i} className="flex items-center gap-2 bg-gray-50 rounded-lg px-3 py-2 mb-2">
                   <span className="text-sm flex-1 truncate text-gray-700">{f.name}</span>
-                  <button type="button" onClick={() => removeExtra(i)}
-                    className="text-gray-400 hover:text-red-500 transition-colors flex-shrink-0">
-                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  {/* R2-02: заметный крестик (контраст ≥ 4.5:1) с подписью для экранного диктора */}
+                  <button type="button" onClick={() => removeExtra(i)} data-testid={`extra-file-remove-${i}`}
+                    aria-label={`${tr.removeFile}: ${f.name}`} title={tr.removeFile}
+                    className="-m-1 p-1.5 rounded-md text-gray-700 hover:text-red-700 hover:bg-red-50 transition-colors flex-shrink-0">
+                    <svg className="w-5 h-5" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                       <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
                     </svg>
                   </button>

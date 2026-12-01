@@ -315,3 +315,31 @@ test('R1-31: на «Шансах» кнопка перехода к резюме
     expect(t[l].wordDocx).toContain('Word');
   }
 });
+
+test('R2-02: крестик удаления доп. файла заметный и подписан', async ({ page }) => {
+  await openHome(page, 'ru');
+  const parsed = page.waitForResponse(r => r.url().includes('/api/parse'));
+  await page.getByTestId('extra-files').setInputFiles(fx('resumes', 'viktor-senior.docx'));
+  expect((await parsed).status()).toBe(200);
+  const btn = page.getByTestId('extra-file-remove-0');
+  await expect(btn).toHaveAttribute('aria-label', 'Убрать файл: viktor-senior.docx');
+  const ratio = await btn.evaluate(el => {
+    const parse = (c: string) => c.match(/[\d.]+/g)!.map(Number);
+    const lum = ([r, g, b]: number[]) => {
+      const f = (v: number) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+      return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+    };
+    // фон — первый предок с непрозрачным цветом (rgb или rgba с альфой > 0.5)
+    let bg = [255, 255, 255];
+    for (let e: Element | null = el; e; e = e.parentElement) {
+      const c = parse(getComputedStyle(e).backgroundColor);
+      if (c.length === 3 || c[3] > 0.5) { bg = c; break; }
+    }
+    const fg = parse(getComputedStyle(el).color);
+    const [a, b] = [lum(fg), lum(bg)].sort((x, y) => y - x);
+    return (a + 0.05) / (b + 0.05);
+  });
+  expect(ratio).toBeGreaterThanOrEqual(4.5);
+  await btn.click();
+  await expect(btn).toHaveCount(0);
+});

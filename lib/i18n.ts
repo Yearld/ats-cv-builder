@@ -167,6 +167,7 @@ export const t = {
     // R1-31: следующий шаг и понятные подписи кнопок
     goToResume: "Review and download your resume →",
     wordDocx: "Word (DOCX)",
+    removeFile: "Remove file",
   },
   es: {
     appName: 'ATS CV Builder',
@@ -318,6 +319,7 @@ export const t = {
     compareLegend: "Las palabras y números que no estaban en tu currículum original aparecen en amarillo. Comprueba que los datos sean correctos.",
     goToResume: "Revisar y descargar el currículum →",
     wordDocx: "Word (DOCX)",
+    removeFile: "Quitar archivo",
   },
   fr: {
     appName: 'ATS CV Builder',
@@ -469,6 +471,7 @@ export const t = {
     compareLegend: "Les mots et chiffres absents de votre CV d'origine sont surlignés en jaune. Vérifiez que les faits sont exacts.",
     goToResume: "Vérifier et télécharger le CV →",
     wordDocx: "Word (DOCX)",
+    removeFile: "Retirer le fichier",
   },
   ru: {
     appName: 'ATS CV Builder',
@@ -630,6 +633,7 @@ export const t = {
     compareLegend: "Жёлтым выделены слова и числа, которых не было в исходном резюме. Проверьте, что факты верны.",
     goToResume: "Проверить и скачать резюме →",
     wordDocx: "Word (DOCX)",
+    removeFile: "Убрать файл",
   },
 } as const;
 
