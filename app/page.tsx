@@ -46,6 +46,8 @@ export default function HomePage() {
   // R2-12: есть ли сохранённые правки контактов из редактора (подставятся в следующий результат)
   const [contactEditsSaved, setContactEditsSaved] = useState(false);
   const [draftReady, setDraftReady] = useState(false);
+  // R3-10: резюме, которое подставила кнопка «Под другую вакансию», когда выбора нет (reuse без reuseChoice)
+  const reuseBaseRef = useRef('');
   // R2-13: сколько секунд идёт оптимизация
   const [elapsed, setElapsed] = useState(0);
   const progressRef = useRef<HTMLDivElement>(null);
@@ -77,6 +79,7 @@ export default function HomePage() {
         setExtraFiles(Array.isArray(d.extraFiles) ? d.extraFiles : []);
         setReuse(d.reuse);
         setReuseChoice(d.reuseChoice?.original && typeof d.reuseChoice.edited === 'string' ? d.reuseChoice : null);
+        reuseBaseRef.current = d.reuse ? (d.resumeText ?? '') : '';
       }
     }
     setContactEditsSaved(hasContactEdits(readJSON<ContactEdits>(CONTACT_EDITS_KEY)));
@@ -113,6 +116,7 @@ export default function HomePage() {
 
   /** Резюме заменено новым (другой файл или пустое поле) — прошлое «исходное» больше не относится к делу. */
   function forgetReuse() {
+    reuseBaseRef.current = '';
     setReuse(undefined);
     setReuseChoice(null);
     // R2-12: правки контактов относились к прошлому резюме
@@ -137,15 +141,16 @@ export default function HomePage() {
   /**
    * R2-11: поле резюме изменили вручную. Если вместо резюме, выбранного при «Под другую вакансию»,
    * вставлено другое (большинство слов новые), прошлый выбор и прошлое «исходное» больше не относятся к делу.
+   * R3-10: то же, когда выбора нет (3-я вакансия без новых правок): сравниваем с резюме, которое подставила кнопка.
    */
   function changeResumeText(value: string) {
     setResumeText(value);
     if (!value.trim()) { forgetReuse(); return; }
-    if (reuseChoice
-      && wordOverlap(value, reuseChoice.edited) < SAME_RESUME_OVERLAP
-      && wordOverlap(value, reuseChoice.original.text) < SAME_RESUME_OVERLAP) {
-      forgetReuse();
-    }
+    const bases = (reuseChoice
+      ? [reuseChoice.edited, reuseChoice.original.text]
+      : reuse ? [reuseBaseRef.current] : []
+    ).filter(b => b.trim());
+    if (bases.length && bases.every(b => wordOverlap(value, b) < SAME_RESUME_OVERLAP)) forgetReuse();
   }
 
   function changeLang(l: Lang) {

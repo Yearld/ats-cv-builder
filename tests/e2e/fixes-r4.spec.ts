@@ -82,3 +82,34 @@ test('R3-09: правка применяется, только если ИИ в�
   expect(gone.contacts.location).toBe('');
   expect(gone.kept).toEqual({});
 });
+
+test('R3-10: другое резюме поверх на 3-й вакансии — подпись о переносе контактов исчезает', async ({ page }) => {
+  await optimizeText(page, aliyaText(), 'young-smm-junior');
+  await page.getByTestId('tab-resume').click();
+  await page.getByTestId('contact-phone').fill('+7 700 111 22 33');
+  await newVacancy(page);
+  await submit(page, 'young-data-intern');
+  // 3-я вакансия без новых правок: выбора нет, но подпись о контактах есть
+  await newVacancy(page);
+  await expect(page.getByTestId('reuse-original')).toHaveCount(0);
+  await expect(page.getByTestId('reuse-notice')).toBeVisible();
+  const note = page.getByTestId('reuse-contacts-note');
+  await expect(note).toContainText('Имя и контакты, исправленные в редакторе, подставятся');
+
+  const textarea = page.getByTestId('resume-text');
+  // небольшая правка того же резюме — подпись остаётся
+  await textarea.fill((await textarea.inputValue()) + '\nВодительские права категории B');
+  await expect(note).toBeVisible();
+
+  // резюме другого человека поверх — подпись и «резюме уже загружено» больше не относятся к делу
+  await textarea.fill(viktorText());
+  await expect(note).toHaveCount(0);
+  await expect(page.getByTestId('reuse-notice')).toHaveCount(0);
+  // переживает перезагрузку
+  await page.reload();
+  await expect(page.getByTestId('resume-text')).toHaveValue(/Петренко/);
+  await expect(page.getByTestId('reuse-contacts-note')).toHaveCount(0);
+  await submit(page, 'senior-logistics-head-ru');
+  await page.getByTestId('tab-resume').click();
+  await expect(page.getByTestId('contact-phone')).not.toHaveValue('+7 700 111 22 33');
+});
