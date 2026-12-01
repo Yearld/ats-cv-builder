@@ -311,11 +311,12 @@ export default function ResultPage() {
                     [tr.scoreOverallQuality, scores.overallQuality],
                     [tr.scoreCompetitiveness, scores.competitiveness],
                   ] as [string, number][]).map(([label, score]) => (
-                    <div key={label} className="bg-gray-50 rounded-2xl p-4 sm:p-5 text-center">
+                    <div key={label} className="min-w-0 bg-gray-50 rounded-2xl p-3 min-[360px]:p-4 sm:p-5 text-center">
                       <div className={`text-4xl font-bold mb-1 ${
                         score >= 80 ? 'text-green-700' : score >= 60 ? 'text-yellow-700' : 'text-red-600'
                       }`}>{score}</div>
-                      <div className="text-sm text-gray-700 font-medium">{label}</div>
+                      {/* Длинные слова («Конкурентоспособность») переносятся внутри карточки на узких экранах (R1-17) */}
+                      <div className="text-sm text-gray-700 font-medium break-words hyphens-auto [overflow-wrap:anywhere]">{label}</div>
                       <div className="mt-2 bg-gray-200 rounded-full h-1.5">
                         <div className={`rounded-full h-1.5 ${
                           score >= 80 ? 'bg-green-500' : score >= 60 ? 'bg-yellow-500' : 'bg-red-500'
