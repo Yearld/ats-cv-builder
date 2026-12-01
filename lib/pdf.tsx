@@ -7,6 +7,7 @@ import {
   View,
   StyleSheet,
   Font,
+  renderToBuffer,
 } from '@react-pdf/renderer';
 import type { OptimizedResume } from '@/types/cv';
 import { EXPORT_HEADINGS, type Lang } from './i18n';
@@ -28,6 +29,34 @@ Font.register({
     { src: path.join(FONT_DIR, 'LiberationSans-Bold.ttf'), fontWeight: 'bold' },
   ],
 });
+/**
+ * Известная проблема @react-pdf (4.x): один и тот же объект шрифта fontkit, переиспользованный
+ * во втором документе того же процесса, портит подмножество глифов: пропадают буквы
+ * («MBA» → «A»), в тексте PDF «KPI» → «KQI». Поэтому перед каждым рендером сбрасываем
+ * загруженный шрифт (он перечитывается с диска), а рендеры выполняем строго по очереди,
+ * чтобы сброс не задел параллельный запрос.
+ */
+function resetEmbeddedFont() {
+  const family = Font.getRegisteredFonts()[PDF_FONT_FAMILY] as unknown as {
+    sources: { data: unknown; loadResultPromise: unknown }[];
+  } | undefined;
+  for (const src of family?.sources ?? []) {
+    src.data = null;
+    src.loadResultPromise = null;
+  }
+}
+
+let renderQueue: Promise<unknown> = Promise.resolve();
+
+export function renderResumePdf(props: ResumePDFProps): Promise<Buffer> {
+  const job = renderQueue.then(() => {
+    resetEmbeddedFont();
+    return renderToBuffer(<ResumePDF {...props} />);
+  });
+  renderQueue = job.catch(() => undefined);
+  return job;
+}
+
 // Не переносить слова по слогам: английские правила переноса ломают русские слова.
 Font.registerHyphenationCallback(word => [word]);
 

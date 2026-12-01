@@ -40,13 +40,8 @@ export async function POST(req: NextRequest) {
     }
 
     if (format === 'pdf') {
-      const { renderToBuffer } = await import('@react-pdf/renderer');
-      const { ResumePDF } = await import('@/lib/pdf');
-      const React = (await import('react')).default;
-      /* eslint-disable @typescript-eslint/no-explicit-any */
-      const element = React.createElement(ResumePDF, { resume, candidateName, lang }) as any;
-      /* eslint-enable @typescript-eslint/no-explicit-any */
-      const buffer = await renderToBuffer(element);
+      const { renderResumePdf } = await import('@/lib/pdf');
+      const buffer = await renderResumePdf({ resume, candidateName, lang });
       return new NextResponse(new Uint8Array(buffer as Buffer), {
         headers: {
           ...corsHeaders,
