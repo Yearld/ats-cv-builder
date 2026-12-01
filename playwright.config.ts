@@ -25,6 +25,7 @@ export default defineConfig({
     url: `http://localhost:${PORT}`,
     reuseExistingServer: true,
     timeout: 120_000,
-    env: { LLM_MOCK: '1', LLM_MOCK_DELAY_MS: '200' },
+    // Своя папка сборки (.next-e2e): тестовый сервер не мешает основному dev-серверу с его .next
+    env: { LLM_MOCK: '1', LLM_MOCK_DELAY_MS: '200', NEXT_DIST_DIR: process.env.E2E_DIST_DIR ?? '.next-e2e' },
   },
 });
