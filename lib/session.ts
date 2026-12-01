@@ -25,6 +25,15 @@ export type Draft = {
   reuse?: 'plain' | 'edited';
 };
 
+/** Ключи результата прошлой оптимизации (R2-07): очищаются при «Начать заново» и новой отправке. */
+export const RESULT_STATE_KEYS = [EDITED_KEY, FILE_LANG_KEY] as const;
+
+export function removeKeys(keys: readonly string[]): void {
+  for (const k of keys) {
+    try { sessionStorage.removeItem(k); } catch { /* недоступно */ }
+  }
+}
+
 export function readJSON<T>(key: string): T | null {
   try { return JSON.parse(sessionStorage.getItem(key) || 'null') as T | null; } catch { return null; }
 }

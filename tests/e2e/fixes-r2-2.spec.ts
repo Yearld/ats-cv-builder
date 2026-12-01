@@ -34,6 +34,42 @@ async function optimize(page: Page, resumeFile: string, vacancyId: string, lang 
 const sourceText = (page: Page) =>
   page.evaluate(() => JSON.parse(sessionStorage.getItem('sourceResume') || 'null')?.text as string | undefined);
 
+test('R2-07: «Начать заново» удаляет правки и язык файла прошлого результата', async ({ page }) => {
+  await optimize(page, 'aliya-young.docx', 'young-smm-junior');
+  await page.getByTestId('tab-resume').click();
+  await page.getByTestId('contact-fullName').fill('СТАРАЯ ПРАВКА');
+  await page.getByTestId('export-lang').selectOption('fr');
+  await page.getByTestId('start-over').click();
+  await page.waitForURL(u => !u.pathname.startsWith('/result'));
+  const keys = await page.evaluate(() => ['editedResume', 'exportFileLang', 'sourceResume'].filter(k => sessionStorage.getItem(k) !== null));
+  expect(keys).toEqual([]);
+  // главная сразу пишет новый черновик — он пустой
+  const draft = await page.evaluate(() => JSON.parse(sessionStorage.getItem('homeDraft') || '{}'));
+  expect(draft.resumeText ?? '').toBe('');
+  expect(draft.reuseChoice).toBeUndefined();
+
+  // тот же вход → тот же результат (заглушка), но старые правки не возвращаются
+  const parsed = page.waitForResponse(r => r.url().includes('/api/parse'));
+  await page.getByTestId('resume-file').setInputFiles(fx('resumes', 'aliya-young.docx'));
+  expect((await parsed).status()).toBe(200);
+  await submit(page, 'young-smm-junior');
+  await page.getByTestId('tab-resume').click();
+  await expect(page.getByTestId('contact-fullName')).toHaveValue('Алия Сейткали');
+  await expect(page.getByTestId('export-lang')).toHaveValue('ru');
+});
+
+test('R2-07: новая отправка не подхватывает правки прошлого результата, даже если результат совпал', async ({ page }) => {
+  await optimize(page, 'aliya-young.docx', 'young-smm-junior');
+  await page.getByTestId('tab-resume').click();
+  await page.getByTestId('contact-fullName').fill('СТАРАЯ ПРАВКА');
+  await page.goBack();
+  await expect(page.getByTestId('resume-file-name')).toHaveText('aliya-young.docx');
+  await page.getByTestId('optimize-submit').click();
+  await page.waitForURL(/\/result/);
+  await page.getByTestId('tab-resume').click();
+  await expect(page.getByTestId('contact-fullName')).toHaveValue('Алия Сейткали');
+});
+
 test('R2-08: «Вернуть» восстанавливает только удалённую запись, другие правки остаются', async ({ page }) => {
   await optimize(page, 'viktor-senior.pdf', 'senior-logistics-head-ru');
   await page.getByTestId('tab-resume').click();

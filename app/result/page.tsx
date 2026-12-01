@@ -9,7 +9,7 @@ import { t, detectLang, isLang, LANGUAGES, type Lang } from '@/lib/i18n';
 import { emptyContacts, exportFileName, fingerprint, guessResumeLang, normalizeContacts, resumeToPlainText } from '@/lib/resume-format';
 import { pdfUnsupportedChars } from '@/lib/pdf-text';
 import { scoreTone, TONE_STYLE, type Tone } from '@/lib/score';
-import { DRAFT_KEY, EDITED_KEY, FILE_LANG_KEY, SOURCE_KEY, readJSON, writeJSON, type Draft } from '@/lib/session';
+import { DRAFT_KEY, EDITED_KEY, FILE_LANG_KEY, RESULT_STATE_KEYS, SOURCE_KEY, readJSON, removeKeys, writeJSON, type Draft } from '@/lib/session';
 
 type Tab = 'chance' | 'analysis' | 'ats' | 'gap' | 'resume' | 'scores';
 type Tr = (typeof t)[Lang];
@@ -93,9 +93,9 @@ export default function ResultPage() {
     router.push('/');
   }
 
-  /** «Начать заново»: пустая форма. */
+  /** «Начать заново»: пустая форма, правки и выбор языка файла прошлого результата тоже удаляются (R2-07). */
   function startOver() {
-    try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* недоступно */ }
+    removeKeys([DRAFT_KEY, SOURCE_KEY, ...RESULT_STATE_KEYS]);
     router.push('/');
   }
 

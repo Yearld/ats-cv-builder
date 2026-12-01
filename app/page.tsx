@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import Sidebar from '@/components/Sidebar';
 import Tutorial from '@/components/Tutorial';
 import { t, LANGUAGES, detectLang, type Lang } from '@/lib/i18n';
-import { DRAFT_KEY, SOURCE_KEY, readJSON, writeJSON, type Draft } from '@/lib/session';
+import { DRAFT_KEY, RESULT_STATE_KEYS, SOURCE_KEY, readJSON, removeKeys, writeJSON, type Draft } from '@/lib/session';
 
 const MAX_EXTRA_FILES = 3;
 const ACCEPT = '.pdf,.docx,.png,.jpg,.jpeg';
@@ -167,6 +167,8 @@ export default function HomePage() {
       // Исходный текст резюме — для сравнения «было → стало» на странице результата (R1-14).
       // Хранится только в этой вкладке браузера.
       writeJSON(SOURCE_KEY, { text: resumeText, extra: additionalContext });
+      // R2-07: правки и язык файла прошлого результата к новому не относятся
+      removeKeys(RESULT_STATE_KEYS);
       router.push('/result');
     } catch {
       setError(tr.errorUnexpected);
