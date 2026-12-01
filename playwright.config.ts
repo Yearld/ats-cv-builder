@@ -25,7 +25,9 @@ export default defineConfig({
     url: `http://localhost:${PORT}`,
     reuseExistingServer: true,
     timeout: 120_000,
-    // Своя папка сборки (.next-e2e): тестовый сервер не мешает основному dev-серверу с его .next
+    // Своя папка dev-сервера (.next-e2e): тестовый сервер не мешает основному dev-серверу с его .next.
+    // E2E_DIST_DIR=.next-<имя> — другая папка (например, для QA параллельно с тестами). Отслеживаемый
+    // tsconfig.json при этом не меняется: next.config.mjs даёт такому серверу свой tsconfig.next-<имя>.json (R3-08).
     env: { LLM_MOCK: '1', LLM_MOCK_DELAY_MS: '200', NEXT_DIST_DIR: process.env.E2E_DIST_DIR ?? '.next-e2e' },
   },
 });

@@ -13,6 +13,8 @@
 /.next/
 /.next-e2e/
 /.next-*/
+# свой tsconfig dev-сервера с NEXT_DIST_DIR (next.config.mjs, R3-08)
+/tsconfig.next-*.json
 /out/
 
 # production
