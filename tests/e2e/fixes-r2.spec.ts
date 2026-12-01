@@ -290,3 +290,13 @@ test.describe('R1-23/R1-24: санитайзер PDF', () => {
     expect(sanitizePdfText('• item ✓', 'en')).toBe('• item');
   });
 });
+
+test('R1-30: подзаголовок на «вы», без «ATS-систем»; в RU-текстах нет обращения на «ты»', async ({ page }) => {
+  const { t } = await import('../../lib/i18n');
+  const ruStrings = Object.values(t.ru).flatMap(v => (typeof v === 'string' ? [v] : Array.isArray(v) ? v : []));
+  for (const str of ruStrings) expect(str).not.toMatch(/ATS-систем|Оптимизируй|\bты\b|\bтвой|\bтебе/i);
+  const tutorial = fs.readFileSync(path.resolve('components/Tutorial.tsx'), 'utf8');
+  expect(tutorial).not.toMatch(/ATS-систем|\bты\b|\bтвой/);
+  await openHome(page, 'ru');
+  await expect(page.getByText('Адаптируйте резюме под вакансию — честно и с учётом систем отбора (ATS).')).toBeVisible();
+});

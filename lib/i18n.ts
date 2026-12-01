@@ -10,7 +10,7 @@ export const LANGUAGES: { code: Lang; label: string; flag: string }[] = [
 export const t = {
   en: {
     appName: 'ATS CV Builder',
-    appTagline: 'Transform your resume for any job — 100% truthful, ATS-optimized.',
+    appTagline: 'Tailor your resume to any job — truthfully and with applicant tracking systems (ATS) in mind.',
     yourResume: 'Your Resume',
     uploadFile: 'Upload File',
     pasteText: 'Paste Text',
@@ -167,7 +167,7 @@ export const t = {
   },
   es: {
     appName: 'ATS CV Builder',
-    appTagline: 'Transforma tu currículum para cualquier trabajo — 100% veraz, optimizado para ATS.',
+    appTagline: 'Adapta tu currículum a cada oferta — con honestidad y pensando en los sistemas de selección (ATS).',
     yourResume: 'Tu Currículum',
     uploadFile: 'Subir Archivo',
     pasteText: 'Pegar Texto',
@@ -316,7 +316,7 @@ export const t = {
   },
   fr: {
     appName: 'ATS CV Builder',
-    appTagline: 'Transformez votre CV pour chaque emploi — 100% honnête, optimisé pour ATS.',
+    appTagline: 'Adaptez votre CV à chaque offre — honnêtement et en tenant compte des logiciels de tri (ATS).',
     yourResume: 'Votre CV',
     uploadFile: 'Télécharger Fichier',
     pasteText: 'Coller Texte',
@@ -465,7 +465,8 @@ export const t = {
   },
   ru: {
     appName: 'ATS CV Builder',
-    appTagline: 'Оптимизируй резюме под любую вакансию — честно и с учётом ATS-систем.',
+    // R1-30: обращение на «вы», как во всём интерфейсе; без тавтологии «ATS-систем»
+    appTagline: 'Адаптируйте резюме под вакансию — честно и с учётом систем отбора (ATS).',
     yourResume: 'Ваше резюме',
     uploadFile: 'Загрузить файл',
     pasteText: 'Вставить текст',
