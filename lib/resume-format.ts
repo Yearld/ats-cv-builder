@@ -76,3 +76,60 @@ export function exportFileName(resume: OptimizedResume, lang: Lang, ext: 'pdf' |
 export function cleanList(items: string[] | undefined): string[] {
   return (items ?? []).map(s => (s ?? '').trim()).filter(Boolean);
 }
+
+const isBlank = (s: unknown) => typeof s !== 'string' || !s.trim();
+
+/**
+ * Убрать из резюме пустые записи, которые остаются после «Добавить» в редакторе (R2-01):
+ * место работы без должности, компании, дат и пунктов, пустое образование, язык, группу навыков,
+ * пустые строки сертификатов. Иначе в файле появятся пустые заголовки.
+ */
+export function cleanResume(resume: OptimizedResume): OptimizedResume {
+  return {
+    ...resume,
+    experience: (resume.experience ?? []).filter(e =>
+      !(isBlank(e.title) && isBlank(e.company) && isBlank(e.startDate) && isBlank(e.endDate) && cleanList(e.bullets).length === 0)),
+    education: (resume.education ?? []).filter(e =>
+      !(isBlank(e.institution) && isBlank(e.degree) && isBlank(e.field) && isBlank(e.graduationDate))),
+    skills: (resume.skills ?? []).filter(g => cleanList(g.skills).length > 0),
+    certifications: cleanList(resume.certifications),
+    languages: (resume.languages ?? []).filter(l => !(isBlank(l.language) && isBlank(l.proficiency))),
+  };
+}
+
+/**
+ * Резюме обычным текстом: для сравнения «было → стало» (R1-14) и как исходный текст
+ * для следующей вакансии с сохранением правок из редактора (R1-26).
+ */
+export function resumeToPlainText(input: OptimizedResume, lang: Lang): string {
+  const r = cleanResume(input);
+  const h = EXPORT_HEADINGS[lang] ?? EXPORT_HEADINGS.en;
+  const out: string[] = [];
+  const name = (r.contacts?.fullName ?? '').trim();
+  if (name) out.push(name);
+  const contacts = contactLine(r.contacts);
+  if (contacts) out.push(contacts);
+  const section = (title: string, lines: string[]) => {
+    if (lines.length === 0) return;
+    if (out.length) out.push('');
+    out.push(title, ...lines);
+  };
+  section(lang === 'en' ? 'Summary' : h.summary, isBlank(r.professionalSummary) ? [] : [r.professionalSummary.trim()]);
+  section(h.experience, r.experience.flatMap(e => {
+    const head = experienceHeader(e);
+    const dates = dateRange(e.startDate, e.endDate);
+    return [[head, dates].filter(Boolean).join(', '), ...cleanList(e.bullets).map(b => `• ${b}`)];
+  }));
+  section(h.skills, r.skills.map(g => (showSkillCategory(g.category, lang) ? `${g.category.trim()}: ` : '') + cleanList(g.skills).join(', ')));
+  section(h.education, r.education.map(e => [educationLine(e), (e.graduationDate ?? '').trim()].filter(Boolean).join(', ')));
+  section(h.certifications, r.certifications);
+  section(h.languages, r.languages.map(l => [l.language.trim(), (l.proficiency ?? '').trim()].filter(Boolean).join(' — ')));
+  return out.join('\n');
+}
+
+/** Короткий отпечаток строки (djb2): связать сохранённые правки с конкретным результатом (R1-27). */
+export function fingerprint(s: string): string {
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+  return `${(h >>> 0).toString(36)}-${s.length}`;
+}

@@ -6,11 +6,14 @@ import type { PipelineResult, OptimizedResume, ExperienceEntry, SkillGroup, Cont
 import Sidebar from '@/components/Sidebar';
 import Tutorial from '@/components/Tutorial';
 import { t, detectLang, type Lang } from '@/lib/i18n';
-import { emptyContacts, exportFileName, normalizeContacts } from '@/lib/resume-format';
+import { emptyContacts, exportFileName, fingerprint, normalizeContacts } from '@/lib/resume-format';
 import { pdfUnsupportedChars } from '@/lib/pdf-text';
 
 type Tab = 'chance' | 'analysis' | 'ats' | 'gap' | 'resume' | 'scores';
 type Tr = (typeof t)[Lang];
+
+/** Правки из редактора: { key: отпечаток pipelineResult, resume } в sessionStorage (R1-27). */
+const EDITED_KEY = 'editedResume';
 
 export default function ResultPage() {
   const router = useRouter();
@@ -23,15 +26,23 @@ export default function ResultPage() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [showTutorial, setShowTutorial] = useState(false);
   const [lang, setLang] = useState<Lang>('en');
+  const resultKey = useRef('');
 
   useEffect(() => {
     const stored = sessionStorage.getItem('pipelineResult');
     if (!stored) { router.push('/'); return; }
     const parsed: PipelineResult = JSON.parse(stored);
     setResult(parsed);
-    const resume: OptimizedResume = JSON.parse(JSON.stringify(parsed.optimizedResume));
+    resultKey.current = fingerprint(stored);
+    let resume: OptimizedResume = JSON.parse(JSON.stringify(parsed.optimizedResume));
+    // R1-27: правки из редактора переживают перезагрузку и выгрузку вкладки браузером.
+    // Берём их, только если они сделаны для этого же результата (новая оптимизация их не подхватит).
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(EDITED_KEY) || 'null');
+      if (saved && saved.key === resultKey.current && saved.resume) resume = saved.resume;
+    } catch { /* повреждённые данные — показываем результат как есть */ }
     // Результаты, сохранённые до появления блока контактов, его не содержат
-    resume.contacts = parsed.optimizedResume.contacts ? normalizeContacts(parsed.optimizedResume.contacts) : emptyContacts();
+    resume.contacts = resume.contacts ? normalizeContacts(resume.contacts) : emptyContacts();
     setEditableResume(resume);
     const l = detectLang(sessionStorage.getItem('lang') || localStorage.getItem('lang'), navigator.languages);
     setLang(l);
@@ -39,6 +50,14 @@ export default function ResultPage() {
   }, [router]);
 
   useEffect(() => () => { if (noticeTimer.current) clearTimeout(noticeTimer.current); }, []);
+
+  /** Правка в редакторе: обновить состояние и сразу сохранить в sessionStorage (R1-27). */
+  function editResume(r: OptimizedResume) {
+    setEditableResume(r);
+    try {
+      sessionStorage.setItem(EDITED_KEY, JSON.stringify({ key: resultKey.current, resume: r }));
+    } catch { /* переполнено хранилище — правки останутся до перезагрузки */ }
+  }
 
   const tr = t[lang];
   // R1-20: буквы письменностей, которых нет в шрифте PDF (китайский, грузинский и т.п.), в PDF пропадут —
@@ -307,7 +326,7 @@ export default function ResultPage() {
                     </ul>
                   </div>
                 )}
-                <ResumeEditor resume={editableResume} onChange={setEditableResume} tr={tr} />
+                <ResumeEditor resume={editableResume} onChange={editResume} tr={tr} />
               </div>
             )}
 

@@ -1,0 +1,52 @@
+// Регрессионные тесты на исправления круга 2 (docs/agent-loop/registry.md: R1-14, R1-23…R1-31, R2-01…R2-06).
+import { test, expect, type Page } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const fx = (...p: string[]) => path.resolve('tests/fixtures', ...p);
+const vacancy = (id: string) => fs.readFileSync(fx('vacancies', `${id}.txt`), 'utf8');
+
+async function openHome(page: Page, lang = 'ru') {
+  await page.goto('/');
+  await page.evaluate(l => {
+    localStorage.setItem('lang', l);
+    localStorage.setItem('tutorialSeen', '1');
+  }, lang);
+  await page.reload();
+}
+
+async function optimize(page: Page, resumeFile: string, vacancyId: string, lang = 'ru') {
+  await openHome(page, lang);
+  const parsed = page.waitForResponse(r => r.url().includes('/api/parse'));
+  await page.getByTestId('resume-file').setInputFiles(fx('resumes', resumeFile));
+  expect((await parsed).status()).toBe(200);
+  await page.getByTestId('job-description').fill(vacancy(vacancyId));
+  await page.getByTestId('optimize-submit').click();
+  await page.waitForURL(/\/result/);
+  await expect(page.getByTestId('tab-resume')).toBeVisible();
+}
+
+test('R1-27: правки в редакторе сохраняются после перезагрузки страницы', async ({ page }) => {
+  await optimize(page, 'aliya-young.docx', 'young-smm-junior');
+  await page.getByTestId('tab-resume').click();
+  await page.getByTestId('contact-fullName').fill('Алия Сейткали-ПРАВКА');
+  await page.locator('#editor-summary').fill('Новый текст профиля');
+  await page.reload();
+  await page.getByTestId('tab-resume').click();
+  await expect(page.getByTestId('contact-fullName')).toHaveValue('Алия Сейткали-ПРАВКА');
+  await expect(page.locator('#editor-summary')).toHaveValue('Новый текст профиля');
+  // правки попадают в файл и после перезагрузки
+  const dl = page.waitForEvent('download');
+  await page.getByTestId('export-docx').click();
+  expect((await dl).suggestedFilename()).toBe('Алия_Сейткали-ПРАВКА_резюме.docx');
+
+  // новая оптимизация (другой результат) старые правки не подхватывает
+  await page.evaluate(() => {
+    const r = JSON.parse(sessionStorage.getItem('pipelineResult')!);
+    r.jobAnalysis.jobTitle = 'Другая вакансия';
+    sessionStorage.setItem('pipelineResult', JSON.stringify(r));
+  });
+  await page.reload();
+  await page.getByTestId('tab-resume').click();
+  await expect(page.getByTestId('contact-fullName')).toHaveValue('Алия Сейткали');
+});
