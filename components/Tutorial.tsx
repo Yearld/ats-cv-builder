@@ -5,32 +5,32 @@ import type { Lang } from '@/lib/i18n';
 
 const STEPS: Record<Lang, { title: string; desc: string }[]> = {
   en: [
-    { title: 'What is ATS?', desc: 'ATS (Applicant Tracking System) is software used by 99% of large companies to automatically scan and filter resumes before a recruiter ever sees them. If your resume doesn\'t match the job keywords, it gets rejected instantly — no matter how qualified you are. This app helps you beat that filter.' },
+    { title: 'What is ATS?', desc: 'Many companies first run resumes through an applicant tracking system (ATS). It looks for the skills and requirements from the job posting in your text. We help you describe your real experience in the words of the job posting.' },
     { title: 'Upload Your Resume', desc: 'Upload your current resume in PDF or DOCX format, or paste the text directly. Our AI reads your real experience — we never invent or fabricate anything.' },
-    { title: 'Paste the Full Job Description', desc: 'Copy the entire job posting — requirements, responsibilities, skills, and nice-to-haves. The more detail you provide, the better the AI can tailor your resume to pass that specific ATS.' },
+    { title: 'Paste the Full Job Description', desc: 'Copy the entire job posting — requirements, responsibilities, skills, and nice-to-haves. The more detail you provide, the better the AI can tailor your resume to that job.' },
     { title: 'Review Your Results', desc: 'See your first-stage screening chance, ATS keyword match, gap analysis, and your fully rewritten resume — all across 6 tabs. Edit any field before downloading.' },
-    { title: 'Download & Apply', desc: 'Download your ATS-optimized resume as PDF or DOCX and submit with confidence. Repeat for every job — each optimization is tailored to that specific position.' },
+    { title: 'Download & Apply', desc: 'Download your resume as PDF or Word (DOCX) and apply. For the next job, click “For another job”: no need to upload your resume again.' },
   ],
   es: [
-    { title: '¿Qué es un ATS?', desc: 'El ATS (Sistema de Seguimiento de Candidatos) es el software que usa el 99% de las grandes empresas para filtrar currículums automáticamente antes de que un reclutador los vea. Si tu CV no coincide con las palabras clave, se rechaza al instante. Esta app te ayuda a superar ese filtro.' },
+    { title: '¿Qué es un ATS?', desc: 'Muchas empresas pasan primero los currículums por un sistema de seguimiento de candidatos (ATS). Busca en el texto las habilidades y los requisitos de la oferta. Te ayudamos a mostrar tu experiencia real con las palabras de la oferta.' },
     { title: 'Sube tu Currículum', desc: 'Sube tu CV en formato PDF o DOCX, o pega el texto directamente. La IA lee tu experiencia real — nunca inventamos nada.' },
-    { title: 'Pega la Descripción del Puesto', desc: 'Copia la oferta completa — requisitos, responsabilidades y habilidades. Cuanto más detalle proporciones, mejor la IA adaptará tu CV para pasar ese ATS.' },
+    { title: 'Pega la Descripción del Puesto', desc: 'Copia la oferta completa — requisitos, responsabilidades y habilidades. Cuanto más detalle proporciones, mejor la IA adaptará tu CV a esa oferta.' },
     { title: 'Revisa tus Resultados', desc: 'Ve tu probabilidad de pasar la primera etapa, coincidencia de palabras clave ATS, análisis de brechas y tu CV reescrito — todo en 6 pestañas.' },
-    { title: 'Descarga y Aplica', desc: 'Descarga tu CV optimizado en PDF o DOCX y postúlate con confianza. Repite para cada trabajo — cada optimización está adaptada a esa posición específica.' },
+    { title: 'Descarga y Aplica', desc: 'Descarga tu CV en PDF o Word (DOCX) y postúlate. Para la siguiente oferta, pulsa «Para otra oferta»: no hace falta volver a subir el currículum.' },
   ],
   fr: [
-    { title: 'Qu\'est-ce qu\'un ATS?', desc: 'L\'ATS (Applicant Tracking System) est un logiciel utilisé par 99% des grandes entreprises pour filtrer automatiquement les CV avant qu\'un recruteur les voie. Si votre CV ne correspond pas aux mots-clés, il est rejeté instantanément. Cette app vous aide à passer ce filtre.' },
+    { title: 'Qu\'est-ce qu\'un ATS?', desc: 'Beaucoup d\'entreprises font d\'abord passer les CV par un logiciel de tri des candidatures (ATS). Il cherche dans le texte les compétences et les exigences de l\'offre. Nous vous aidons à présenter votre expérience réelle avec les mots de l\'offre.' },
     { title: 'Téléchargez votre CV', desc: 'Téléchargez votre CV en PDF ou DOCX, ou collez le texte directement. Notre IA lit votre vraie expérience — nous n\'inventons jamais rien.' },
     { title: 'Collez la Description du Poste', desc: 'Copiez l\'offre complète — exigences, responsabilités et compétences. Plus vous fournissez de détails, mieux l\'IA peut adapter votre CV.' },
     { title: 'Examinez vos Résultats', desc: 'Voyez votre chance de passer la première étape, la correspondance ATS, l\'analyse des écarts et votre CV réécrit — en 6 onglets.' },
-    { title: 'Téléchargez et Postulez', desc: 'Téléchargez votre CV optimisé en PDF ou DOCX. Répétez pour chaque emploi — chaque optimisation est adaptée à ce poste spécifique.' },
+    { title: 'Téléchargez et Postulez', desc: 'Téléchargez votre CV en PDF ou Word (DOCX) et postulez. Pour l\'offre suivante, cliquez sur « Pour une autre offre » : inutile de télécharger à nouveau votre CV.' },
   ],
   ru: [
-    { title: 'Что такое ATS?', desc: 'ATS (Applicant Tracking System) — это программа, которую используют 99% крупных компаний для автоматической сортировки резюме ещё до того, как их увидит рекрутёр. Если ваше резюме не совпадает с ключевыми словами вакансии — оно отклоняется мгновенно. Это приложение поможет вам пройти этот фильтр.' },
-    { title: 'Загрузите резюме', desc: 'Загрузите резюме в формате PDF или DOCX, либо вставьте текст вручную. AI читает ваш реальный опыт — мы никогда ничего не придумываем.' },
-    { title: 'Вставьте описание вакансии', desc: 'Скопируйте полный текст вакансии — требования, обязанности, навыки. Чем больше деталей, тем точнее AI адаптирует резюме под эту конкретную ATS-систему.' },
+    { title: 'Что такое ATS?', desc: 'Многие компании сначала пропускают резюме через программу отбора (ATS). Она ищет в тексте навыки и требования из вакансии. Мы помогаем показать ваш реальный опыт словами вакансии.' },
+    { title: 'Загрузите резюме', desc: 'Загрузите резюме в формате PDF или DOCX, либо вставьте текст вручную. ИИ читает ваш реальный опыт — мы ничего не придумываем.' },
+    { title: 'Вставьте описание вакансии', desc: 'Скопируйте полный текст вакансии — требования, обязанности, навыки. Чем больше деталей, тем точнее ИИ подберёт формулировки под эту вакансию.' },
     { title: 'Изучите результаты', desc: 'Узнайте шанс пройти первый этап, совпадение ключевых слов ATS, анализ пробелов и готовое переработанное резюме — в 6 вкладках.' },
-    { title: 'Скачайте и откликайтесь', desc: 'Скачайте оптимизированное резюме в PDF или DOCX и откликайтесь уверенно. Повторяйте для каждой вакансии — каждая оптимизация заточена под конкретную позицию.' },
+    { title: 'Скачайте и откликайтесь', desc: 'Скачайте резюме в PDF или Word (DOCX) и откликайтесь. Для следующей вакансии нажмите «Под другую вакансию»: резюме загружать заново не нужно.' },
   ],
 };
 
