@@ -48,7 +48,7 @@ const CURRENCY: Record<string, { ru: string; other: string }> = {
 
 /** Декоративные значки без глифа → нейтральный символ, который в шрифте есть. */
 const DECOR: Record<string, string> = {
-  '✓': '•', '✔': '•', '☑': '•', '✅': '•', '🗸': '•',
+  '✓': '•', '✔': '•', '☑': '•', '☐': '•', '✅': '•', '🗸': '•',
   '✗': '×', '✘': '×', '❌': '×', '❎': '×', '☒': '×',
   '★': '*', '☆': '*', '✦': '*', '✧': '*', '✪': '*', '✩': '*', '✫': '*', '✬': '*', '✭': '*', '✮': '*', '✯': '*', '⭐': '*',
   '◆': '•', '◇': '•', '❖': '•', '➢': '•', '✱': '*', '✳': '*', '❗': '!', '❓': '?',
@@ -66,6 +66,7 @@ const EMOJI_JOINER_ONE = new RegExp(EMOJI_JOINERS.source, 'u');
 const PICTOGRAPHIC = new RegExp('[\\p{Extended_Pictographic}\\p{Regional_Indicator}]', 'u');
 const LETTER_OR_DIGIT_END = new RegExp('[\\p{L}\\p{N}]$', 'u');
 const LETTER_OR_DIGIT_START = new RegExp('^[\\p{L}\\p{N}]', 'u');
+const LETTER_MARK_NUMBER = new RegExp('^[\\p{L}\\p{M}\\p{N}]$', 'u');
 
 function hasAllGlyphs(s: string): boolean {
   for (const ch of Array.from(s)) {
@@ -80,18 +81,33 @@ const STAR_FILLED = new Set(['★', '⭐', '✪', '✫', '✬', '✭', '✮', '�
 const STAR_EMPTY = new Set(['☆', '✩', '✧']);
 const isStar = (ch: string | undefined) => !!ch && (STAR_FILLED.has(ch) || STAR_EMPTY.has(ch));
 
+// Половина звезды в шкале «★★★½» / «★★★⯪☆» (R1-24)
+const STAR_HALF = new Set(['½', '⯨', '⯩', '⯪', '⯫']);
+
 /**
  * Серия из двух и более звёзд, начиная с позиции i (между звёздами допускается одиночный пробел).
- * Возвращает число заполненных, общее число и индекс после серии; null — если это одиночная звезда.
+ * Шкала — сначала заполненные, потом (полузвезда и) пустые: заполненная звезда после пустой начинает
+ * новую шкалу («★★★★☆ ★★» → «4/5 2/2», R1-24). Возвращает число заполненных (с половинками),
+ * общее число и индекс после серии; null — если это одиночная звезда.
  */
 function readStarRun(chars: string[], i: number): { filled: number; total: number; end: number } | null {
-  let j = i, filled = 0, total = 0;
+  let j = i, filled = 0, total = 0, seenEmpty = false;
   while (j < chars.length) {
-    if (isStar(chars[j])) {
-      if (STAR_FILLED.has(chars[j])) filled++;
+    const ch = chars[j];
+    if (isStar(ch)) {
+      if (STAR_FILLED.has(ch)) {
+        if (seenEmpty) break;
+        filled++;
+      } else seenEmpty = true;
       total++;
       j++;
-    } else if (chars[j] === ' ' && isStar(chars[j + 1]) && total > 0) {
+    } else if (STAR_HALF.has(ch) && total > 0 && !seenEmpty) {
+      filled += 0.5;
+      total++;
+      seenEmpty = true;
+      j++;
+    } else if (ch === ' ' && total > 0 && (isStar(chars[j + 1]) || (STAR_HALF.has(chars[j + 1]) && !seenEmpty))
+      && !(seenEmpty && STAR_FILLED.has(chars[j + 1]))) {
       j++;
     } else break;
   }
@@ -116,6 +132,9 @@ function restOfLineBlank(chars: string[], from: number): boolean {
 function isDroppedChar(ch: string): boolean {
   const cp = ch.codePointAt(0)!;
   if (cp < 0x20 || pdfFontHasGlyph(cp)) return false;
+  // Предупреждаем только о буквах, цифрах и диакритике. Невидимые и служебные символы (U+FEFF, U+2060,
+  // U+2028, маркеры Word из области PUA), U+FFFD и значки вроде ☐ пропадают без потери смысла (R1-23).
+  if (!LETTER_MARK_NUMBER.test(ch)) return false;
   if (CURRENCY[ch] || ch in DECOR || isStar(ch)) return false;
   if (PICTOGRAPHIC.test(ch) || EMOJI_JOINER_ONE.test(ch)) return false;
   const nfkc = ch.normalize('NFKC');
@@ -151,7 +170,8 @@ export function sanitizePdfText(text: string, lang: Lang = 'en'): string {
   if (hasAllGlyphs(text)) return text;
 
   const ru = lang === 'ru';
-  const src = text.replace(EMOJI_JOINERS, '');
+  // Разделители строк и абзацев Unicode (U+2028/U+2029) — обычный перенос строки, а не склейка слов
+  const src = text.replace(EMOJI_JOINERS, '').replace(/[\u2028\u2029]/g, '\n');
   let out = '';
   let lineStart = true; // в начале строки (до первого значимого символа)
 
@@ -165,7 +185,8 @@ export function sanitizePdfText(text: string, lang: Lang = 'en'): string {
       // «B2 ★★★☆☆» → «B2 3/5», «★★★★★» → «5/5»: уровень не искажается и не пропадает
       const needSpaceBefore = LETTER_OR_DIGIT_END.test(out);
       const needSpaceAfter = LETTER_OR_DIGIT_START.test(chars[stars.end] ?? '');
-      rep = (needSpaceBefore ? ' ' : '') + `${stars.filled}/${stars.total}` + (needSpaceAfter ? ' ' : '');
+      const filled = Number.isInteger(stars.filled) ? String(stars.filled) : stars.filled.toFixed(1).replace('.', ru ? ',' : '.');
+      rep = (needSpaceBefore ? ' ' : '') + `${filled}/${stars.total}` + (needSpaceAfter ? ' ' : '');
       i = stars.end - 1;
     } else if (cp < 0x20 || pdfFontHasGlyph(cp)) {
       rep = ch;
@@ -177,6 +198,10 @@ export function sanitizePdfText(text: string, lang: Lang = 'en'): string {
       rep = (needSpaceBefore ? ' ' : '') + word + (needSpaceAfter ? ' ' : '');
       // «300 000 ₽.» → «300 000 руб.», а не «руб..» (R1-20)
       if (word.endsWith('.') && chars[i + 1] === '.' && chars[i + 2] !== '.') i++;
+    } else if (isStar(ch) && /\d ?$/.test(out)) {
+      // Звезда после числа — это «звёздность»: «Отель 5★» → «Отель 5*», «4.9 ★» → «4.9*» (R1-24)
+      out = out.replace(/ $/, '');
+      rep = '*';
     } else if (ch in DECOR) {
       rep = DECOR[ch];
       // Маркер в начале или в конце строки только украшает текст: «✓ Сделал» / «Сделал ✓» → «Сделал»

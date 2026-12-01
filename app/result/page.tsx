@@ -90,7 +90,8 @@ export default function ResultPage() {
   const tr = t[lang];
   // R1-20: буквы письменностей, которых нет в шрифте PDF (китайский, грузинский и т.п.), в PDF пропадут —
   // предупреждаем заранее и советуем DOCX (Word подставит шрифт сам)
-  const pdfDropped = useMemo(() => (editableResume ? pdfUnsupportedChars(editableResume) : []), [editableResume]);
+  // R1-23: проверяем только то, что попадает в PDF (missingInfo в файл не печатается)
+  const pdfDropped = useMemo(() => (editableResume ? pdfUnsupportedChars({ ...editableResume, missingInfo: [] }) : []), [editableResume]);
 
   function showNotice(ok: boolean, text: string) {
     setExportNotice({ ok, text });

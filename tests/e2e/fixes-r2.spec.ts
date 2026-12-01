@@ -252,3 +252,41 @@ test('R1-14: сравнение «было → стало» с выделени�
   await page.getByTestId('compare-toggle').click();
   await expect(page.getByTestId('compare-original')).toContainText('Виктор Петренко');
 });
+
+test.describe('R1-23/R1-24: санитайзер PDF', () => {
+  test('R1-23: невидимые и служебные символы, U+FFFD, PUA и ☐ не попадают в предупреждение', async () => {
+    const { pdfUnsupportedChars, sanitizePdfText } = await import('../../lib/pdf-text');
+    expect(pdfUnsupportedChars({ a: '﻿Алия⁠ Сейткали Алматы �  пункт ☐ задача' })).toEqual([]);
+    // настоящие буквы вне шрифта по-прежнему находятся
+    expect(pdfUnsupportedChars({ a: '﻿王 ☐' })).toEqual(['王']);
+    // разделитель строк не склеивает слова
+    expect(sanitizePdfText('Алматы Астана', 'ru')).toBe('Алматы\nАстана');
+    expect(sanitizePdfText('☐ задача', 'ru')).toBe('задача');
+  });
+
+  test('R1-23: missingInfo (его нет в PDF) не вызывает плашку на странице результата', async ({ page }) => {
+    await optimize(page, 'aliya-young.docx', 'young-smm-junior');
+    await page.evaluate(() => {
+      const r = JSON.parse(sessionStorage.getItem('pipelineResult')!);
+      r.optimizedResume.missingInfo = ['Нет раздела 王'];
+      r.optimizedResume.professionalSummary = '﻿Профиль⁠  текст';
+      sessionStorage.setItem('pipelineResult', JSON.stringify(r));
+    });
+    await page.reload();
+    await expect(page.getByTestId('tab-resume')).toBeVisible();
+    await expect(page.getByTestId('pdf-unsupported-warning')).toHaveCount(0);
+  });
+
+  test('R1-24: звезда после числа, две шкалы подряд, полузвезда', async () => {
+    const { sanitizePdfText } = await import('../../lib/pdf-text');
+    expect(sanitizePdfText('Отель 5★', 'ru')).toBe('Отель 5*');
+    expect(sanitizePdfText('Рейтинг 4.9 ★', 'ru')).toBe('Рейтинг 4.9*');
+    expect(sanitizePdfText('★★★★☆ ★★', 'en')).toBe('4/5 2/2');
+    expect(sanitizePdfText('★★★½', 'en')).toBe('3.5/4');
+    expect(sanitizePdfText('★★★½☆', 'ru')).toBe('3,5/5');
+    // прежнее поведение не изменилось
+    expect(sanitizePdfText('B2 ★★★☆☆', 'ru')).toBe('B2 3/5');
+    expect(sanitizePdfText('★ ★ ★ ☆ ☆', 'en')).toBe('3/5');
+    expect(sanitizePdfText('• item ✓', 'en')).toBe('• item');
+  });
+});
