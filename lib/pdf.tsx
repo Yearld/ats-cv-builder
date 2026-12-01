@@ -14,6 +14,7 @@ import { EXPORT_HEADINGS, type Lang } from './i18n';
 import {
   cleanList, contactLine, dateRange, educationLine, experienceHeader, showSkillCategory,
 } from './resume-format';
+import { sanitizeForPdf, sanitizePdfText } from './pdf-text';
 
 // Встроенный шрифт с кириллицей (Liberation Sans, SIL OFL 1.1, см. lib/fonts/LICENSE-OFL.txt).
 // Стандартная Helvetica в PDF — это WinAnsi без кириллицы: русский текст превращался в мусор (R1-01).
@@ -132,9 +133,11 @@ interface ResumePDFProps {
   lang?: Lang;
 }
 
-export function ResumePDF({ resume, candidateName, lang = 'en' }: ResumePDFProps) {
+export function ResumePDF({ resume: rawResume, candidateName, lang = 'en' }: ResumePDFProps) {
   const h = EXPORT_HEADINGS[lang] ?? EXPORT_HEADINGS.en;
-  const name = (resume.contacts?.fullName || candidateName || '').trim();
+  // Символы, которых нет во встроенном шрифте (₸, ₽, ✓, эмодзи…), заменяются до рендера (R1-16)
+  const resume = sanitizeForPdf(rawResume, lang);
+  const name = sanitizePdfText((resume.contacts?.fullName || candidateName || '').trim(), lang);
   const contacts = contactLine(resume.contacts);
   const experience = resume.experience ?? [];
   const skills = (resume.skills ?? []).filter(g => cleanList(g.skills).length > 0);
