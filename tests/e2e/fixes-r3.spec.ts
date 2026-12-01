@@ -49,8 +49,8 @@ test('R2-12: при «Исходном резюме» имя и контакты
   await page.waitForURL(u => !u.pathname.startsWith('/result'));
   await expect(page.getByTestId('reuse-original')).toBeChecked();
   // подпись под выбором по умолчанию: что перенесётся, а что нет
-  await expect(page.getByTestId('reuse-notice')).toContainText('Имя и контакты из редактора сохранятся');
-  await expect(page.getByTestId('reuse-notice')).toContainText('другие правки (добавленные записи, изменённый текст) не перенесутся');
+  // R3-12: формулировка сокращена до одной фразы (смысл тот же: контакты переносятся, остальные правки — нет)
+  await expect(page.getByTestId('reuse-notice')).toContainText('Из правок перенесутся только имя и контакты');
 
   await submit(page, 'young-data-intern');
   await page.getByTestId('tab-resume').click();

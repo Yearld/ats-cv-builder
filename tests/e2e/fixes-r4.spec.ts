@@ -131,3 +131,38 @@ test('R3-11: подсказка про учебные проекты — тол�
   await expect(page.getByTestId('experience-hint')).toBeVisible();
   await expect(page.getByTestId('experience-hint')).toContainText('тоже можно добавить как опыт');
 });
+
+test('R3-12: блок выбора резюме — про контакты одна фраза, подсказки короткие', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 }); // iPhone 13
+  await optimizeText(page, aliyaText(), 'young-smm-junior');
+  await page.getByTestId('tab-resume').click();
+  await page.getByTestId('contact-phone').fill('+7 700 111 22 33');
+  await page.locator('#editor-summary').fill('Специально для SMM вакансии.');
+  await newVacancy(page);
+
+  const notice = page.getByTestId('reuse-notice');
+  await expect(page.getByTestId('reuse-original')).toBeChecked();
+  const text = await notice.innerText();
+  // про контакты сказано один раз
+  expect(text.match(/контакт/gi)?.length).toBe(1);
+  await expect(page.getByTestId('reuse-contacts-note')).toHaveCount(1);
+  await expect(page.getByTestId('reuse-contacts-note')).toHaveText(t.ru.reuseOriginalHintContacts);
+  // подсказка к «Исходному резюме» — не длиннее двух строк на iPhone 13
+  const hint = page.getByTestId('reuse-contacts-note');
+  const lh = await hint.evaluate(el => parseFloat(getComputedStyle(el).lineHeight));
+  const box = await hint.boundingBox();
+  expect(box!.height).toBeLessThanOrEqual(lh * 2 + 1);
+  // подсказка к версии с правками — тоже не длиннее двух строк
+  const editedHint = page.getByText(t.ru.reuseEditedHint);
+  expect((await editedHint.boundingBox())!.height).toBeLessThanOrEqual(lh * 2 + 1);
+  // весь блок заметно короче прежних ~20 строк (вместе с отступами)
+  const nb = await notice.boundingBox();
+  expect(nb!.height / lh).toBeLessThan(15.5);
+  console.log(`R3-12 reuse-notice: ${Math.round(nb!.height)}px ≈ ${(nb!.height / lh).toFixed(1)} строк`);
+
+  // без правок контактов подсказка про контакты не говорит
+  for (const l of ['en', 'es', 'fr', 'ru'] as const) {
+    expect(t[l].reuseOriginalHint.length).toBeLessThan(t[l].reuseOriginalHintContacts.length + 10);
+    expect(t[l].reuseOriginalHintContacts.length).toBeLessThan(90);
+  }
+});

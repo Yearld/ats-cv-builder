@@ -54,7 +54,8 @@ test('R1-26 (s1): исходное резюме не перезаписывае�
   await expect(page.getByTestId('reuse-edited')).not.toBeChecked();
   await expect(notice).toContainText('Исходное резюме (aliya-young.docx)');
   await expect(notice).toContainText(`Версия под прошлую вакансию «${firstJob}» с вашими правками`);
-  await expect(notice).toContainText('Сравнение «было → стало» всё равно будет с исходным резюме');
+  // R3-12: подсказка сокращена до одной фразы, смысл прежний
+  await expect(notice).toContainText('сравнение — с исходным');
   await expect(page.getByTestId('resume-file-name')).toHaveText('aliya-young.docx');
   await expect(page.getByTestId('job-description')).toHaveValue('');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);

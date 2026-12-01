@@ -359,13 +359,17 @@ export default function HomePage() {
                             ? tr.reuseOriginal(reuseChoice.original.fileName)
                             : tr.reuseEdited(reuseChoice.job)}
                         </span>
-                        <span className="block text-blue-800">
-                          {which === 'original' ? tr.reuseOriginalHint : tr.reuseEditedHint}
-                        </span>
+                        {/* R3-12: про контакты — одна фраза, прямо в подсказке к «Исходному резюме» */}
+                        {which === 'original' && contactEditsSaved ? (
+                          <span data-testid="reuse-contacts-note" className="block text-blue-800">{tr.reuseOriginalHintContacts}</span>
+                        ) : (
+                          <span className="block text-blue-800">
+                            {which === 'original' ? tr.reuseOriginalHint : tr.reuseEditedHint}
+                          </span>
+                        )}
                       </span>
                     </label>
                   ))}
-                  {contactEditsSaved && <p data-testid="reuse-contacts-note" className="mt-1">{tr.reuseContactsKept}</p>}
                   <p className="mt-1">{tr.reuseNext}</p>
                 </fieldset>
               ) : reuse && resumeText.trim() && (
