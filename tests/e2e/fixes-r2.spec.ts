@@ -404,6 +404,7 @@ test('R2-05: одна и та же оценка одного цвета на «�
   await expect(chance).toHaveAttribute('data-tone', 'Fair');
   await expect(chance).toContainText('Средний');
   const chanceColor = await chance.locator('div').first().evaluate(el => getComputedStyle(el).color);
+  expect(chanceColor).toBe('rgb(161, 98, 7)'); // text-yellow-700: класс действительно попал в CSS
   await page.getByTestId('tab-scores').click();
   const card = page.getByTestId('score-card').first();
   await expect(card).toContainText('39');

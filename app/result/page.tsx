@@ -218,7 +218,7 @@ export default function ResultPage() {
                 {exporting === 'pdf' ? tr.generating : 'PDF'}
               </button>
               <button data-testid="export-docx" onClick={() => handleExport('docx')} disabled={!!exporting}
-                className="flex-1 sm:flex-none bg-gray-800 hover:bg-gray-900 disabled:bg-gray-400 text-white text-sm font-medium px-4 py-2 rounded-lg">
+                className="flex-1 sm:flex-none whitespace-nowrap bg-gray-800 hover:bg-gray-900 disabled:bg-gray-400 text-white text-sm font-medium px-4 py-2 rounded-lg">
                 {exporting === 'docx' ? tr.generating : tr.wordDocx}
               </button>
               <button data-testid="new-vacancy" onClick={forAnotherVacancy}
