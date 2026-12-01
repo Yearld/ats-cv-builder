@@ -840,8 +840,11 @@ function ResumeEditor({ resume, onChange, tr, raiseToast = false }: {
             </div>
           </div>
         ))}
-        {/* R3-04: новичку — что ещё считается опытом */}
-        <p data-testid="experience-hint" className="mb-2 text-sm text-gray-600">{tr.experienceHint}</p>
+        {/* R3-04: новичку — что ещё считается опытом. R3-11: только при 0–2 заполненных записях опыта,
+            опытному кандидату с длинным стажем подсказка не нужна. */}
+        {resume.experience.filter(e => (e.title || e.company || '').trim()).length <= 2 && (
+          <p data-testid="experience-hint" className="mb-2 text-sm text-gray-600">{tr.experienceHint}</p>
+        )}
         <AddButton label={tr.addExperience} testId="add-experience"
           onClick={() => updateField('experience', [...resume.experience, { ...emptyExp }])} />
       </section>

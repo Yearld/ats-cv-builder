@@ -113,3 +113,21 @@ test('R3-10: другое резюме поверх на 3-й вакансии �
   await page.getByTestId('tab-resume').click();
   await expect(page.getByTestId('contact-phone')).not.toHaveValue('+7 700 111 22 33');
 });
+
+test('R3-11: подсказка про учебные проекты — только при 0–2 записях опыта и без «Мало опыта?»', async ({ page }) => {
+  for (const l of ['en', 'es', 'fr', 'ru'] as const) {
+    expect(t[l].experienceHint).not.toMatch(/\?/);
+    expect(t[l].experienceHint.length).toBeGreaterThan(30);
+  }
+  expect(t.ru.experienceHint).not.toContain('Мало опыта');
+
+  // Виктор: три должности, 22 года стажа — подсказки нет
+  await optimizeText(page, viktorText(), 'senior-logistics-head-ru');
+  await page.getByTestId('tab-resume').click();
+  await expect(page.getByTestId('add-experience')).toBeVisible();
+  await expect(page.getByTestId('experience-hint')).toHaveCount(0);
+  // осталось две записи — подсказка снова видна
+  await page.getByTestId('remove-experience-2').click();
+  await expect(page.getByTestId('experience-hint')).toBeVisible();
+  await expect(page.getByTestId('experience-hint')).toContainText('тоже можно добавить как опыт');
+});

@@ -202,7 +202,7 @@ export const t = {
     moveUpAria: (name: string) => `Move up: ${name}`,
     moveDownAria: (name: string) => `Move down: ${name}`,
     // R3-04: подсказка новичку
-    experienceHint: "Little work experience? Study projects, volunteering, internships and courses count too: add them with the button below.",
+    experienceHint: "Study projects, volunteering, internships and courses can be added as experience too, with the button below.",
     // R3-03: панель скачивания на телефоне
     stickyExportLabel: "Download your resume",
   },
@@ -387,7 +387,7 @@ export const t = {
     moveDown: "Bajar",
     moveUpAria: (name: string) => `Subir: ${name}`,
     moveDownAria: (name: string) => `Bajar: ${name}`,
-    experienceHint: "¿Poca experiencia laboral? Los proyectos de estudio, el voluntariado, las prácticas y los cursos también cuentan: añádelos con el botón de abajo.",
+    experienceHint: "Los proyectos de estudio, el voluntariado, las prácticas y los cursos también se pueden añadir como experiencia con el botón de abajo.",
     stickyExportLabel: "Descargar tu currículum",
   },
   fr: {
@@ -571,7 +571,7 @@ export const t = {
     moveDown: "Descendre",
     moveUpAria: (name: string) => `Monter : ${name}`,
     moveDownAria: (name: string) => `Descendre : ${name}`,
-    experienceHint: "Peu d'expérience professionnelle ? Les projets d'études, le bénévolat, les stages et les formations comptent aussi : ajoutez-les avec le bouton ci-dessous.",
+    experienceHint: "Les projets d'études, le bénévolat, les stages et les formations peuvent aussi être ajoutés comme expérience avec le bouton ci-dessous.",
     stickyExportLabel: "Télécharger votre CV",
   },
   ru: {
@@ -765,7 +765,7 @@ export const t = {
     moveDown: "Ниже",
     moveUpAria: (name: string) => `Переместить выше: ${name}`,
     moveDownAria: (name: string) => `Переместить ниже: ${name}`,
-    experienceHint: "Мало опыта работы? Учебные проекты, волонтёрство, стажировки и курсы тоже считаются: добавьте их кнопкой ниже.",
+    experienceHint: "Учебные проекты, волонтёрство, стажировки и курсы тоже можно добавить как опыт кнопкой ниже.",
     stickyExportLabel: "Скачать резюме",
   },
 } as const;
