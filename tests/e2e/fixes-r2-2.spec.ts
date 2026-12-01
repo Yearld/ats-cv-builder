@@ -1,0 +1,64 @@
+// Регрессионные тесты на исправления круга 2, попытка 2 (docs/agent-loop/registry.md: R1-26, R2-07…R2-10).
+import { test, expect, type Page } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
+import { t } from '../../lib/i18n';
+
+const fx = (...p: string[]) => path.resolve('tests/fixtures', ...p);
+const vacancy = (id: string) => fs.readFileSync(fx('vacancies', `${id}.txt`), 'utf8');
+
+async function openHome(page: Page, lang = 'ru') {
+  await page.goto('/');
+  await page.evaluate(l => {
+    localStorage.setItem('lang', l);
+    localStorage.setItem('tutorialSeen', '1');
+  }, lang);
+  await page.reload();
+}
+
+async function submit(page: Page, vacancyId: string) {
+  await page.getByTestId('job-description').fill(vacancy(vacancyId));
+  await page.getByTestId('optimize-submit').click();
+  await page.waitForURL(/\/result/);
+  await expect(page.getByTestId('tab-resume')).toBeVisible();
+}
+
+async function optimize(page: Page, resumeFile: string, vacancyId: string, lang = 'ru') {
+  await openHome(page, lang);
+  const parsed = page.waitForResponse(r => r.url().includes('/api/parse'));
+  await page.getByTestId('resume-file').setInputFiles(fx('resumes', resumeFile));
+  expect((await parsed).status()).toBe(200);
+  await submit(page, vacancyId);
+}
+
+const sourceText = (page: Page) =>
+  page.evaluate(() => JSON.parse(sessionStorage.getItem('sourceResume') || 'null')?.text as string | undefined);
+
+test('R2-08: «Вернуть» восстанавливает только удалённую запись, другие правки остаются', async ({ page }) => {
+  await optimize(page, 'viktor-senior.pdf', 'senior-logistics-head-ru');
+  await page.getByTestId('tab-resume').click();
+  const entries = page.getByTestId('experience-entry');
+  const count = await entries.count();
+  expect(count).toBeGreaterThan(1);
+  const firstTitle = await entries.first().locator('input').first().inputValue();
+  const secondTitle = await entries.nth(1).locator('input').first().inputValue();
+
+  await page.getByTestId('remove-experience-0').click();
+  await expect(entries).toHaveCount(count - 1);
+  await expect(entries.first().locator('input').first()).toHaveValue(secondTitle);
+  // правки после удаления
+  await page.locator('#editor-summary').fill('ПРОМЕЖУТОЧНАЯ ПРАВКА');
+  await entries.first().locator('input').first().fill(`${secondTitle} (изменено)`);
+
+  await page.getByTestId('undo-remove').getByRole('button').click();
+  await expect(page.getByTestId('undo-remove')).toHaveCount(0);
+  await expect(entries).toHaveCount(count);
+  await expect(entries.first().locator('input').first()).toHaveValue(firstTitle);
+  await expect(entries.nth(1).locator('input').first()).toHaveValue(`${secondTitle} (изменено)`);
+  await expect(page.locator('#editor-summary')).toHaveValue('ПРОМЕЖУТОЧНАЯ ПРАВКА');
+  // и после перезагрузки (правки сохраняются в sessionStorage)
+  await page.reload();
+  await page.getByTestId('tab-resume').click();
+  await expect(page.locator('#editor-summary')).toHaveValue('ПРОМЕЖУТОЧНАЯ ПРАВКА');
+  await expect(page.getByTestId('experience-entry')).toHaveCount(count);
+});

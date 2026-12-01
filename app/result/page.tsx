@@ -634,25 +634,31 @@ function AutoTextarea({ value, onChange, minRows = 2, className = '', ...rest }:
 }
 
 function ResumeEditor({ resume, onChange, tr }: { resume: OptimizedResume; onChange: (r: OptimizedResume) => void; tr: Tr }) {
-  // Последнее удаление можно отменить: случайно удалённое место работы не теряется (R2-01)
-  const [undo, setUndo] = useState<OptimizedResume | null>(null);
+  // Последнее удаление можно отменить: случайно удалённое место работы не теряется (R2-01).
+  // R2-08: запоминаем только удалённую запись и её место, а не снимок всего резюме, —
+  // правки в других полях, сделанные после удаления, «Вернуть» не откатывает.
+  type ListKey = 'experience' | 'education' | 'skills' | 'languages';
+  const [undo, setUndo] = useState<{ key: ListKey; idx: number; item: unknown } | null>(null);
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (undoTimer.current) clearTimeout(undoTimer.current); }, []);
 
   function updateField<K extends keyof OptimizedResume>(key: K, value: OptimizedResume[K]) {
     onChange({ ...resume, [key]: value });
   }
-  function removeAt<K extends 'experience' | 'education' | 'skills' | 'languages'>(key: K, idx: number) {
-    setUndo(resume);
+  function removeAt(key: ListKey, idx: number) {
+    const list = resume[key] as unknown[];
+    setUndo({ key, idx, item: list[idx] });
     if (undoTimer.current) clearTimeout(undoTimer.current);
     undoTimer.current = setTimeout(() => setUndo(null), 10_000);
-    const list = resume[key] as unknown[];
     onChange({ ...resume, [key]: list.filter((_, i) => i !== idx) });
   }
   function restore() {
     if (!undo) return;
-    onChange(undo);
+    const list = [...(resume[undo.key] as unknown[])];
+    list.splice(Math.min(undo.idx, list.length), 0, undo.item);
+    onChange({ ...resume, [undo.key]: list });
     setUndo(null);
+    if (undoTimer.current) clearTimeout(undoTimer.current);
   }
   function updateContact<K extends keyof ContactInfo>(key: K, value: ContactInfo[K]) {
     updateField('contacts', { ...(resume.contacts ?? emptyContacts()), [key]: value });
