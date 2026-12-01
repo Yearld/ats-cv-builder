@@ -411,3 +411,32 @@ test('R2-05: одна и та же оценка одного цвета на «�
   await expect(card).toContainText('Средний');
   expect(await card.locator('div').first().evaluate(el => getComputedStyle(el).color)).toBe(chanceColor);
 });
+
+test('R2-06: язык файла выбирается отдельно от интерфейса; для английского имя файла латиницей', async ({ page }) => {
+  const { transliterate, exportFileName } = await import('../../lib/resume-format');
+  expect(transliterate('Алия Сейткали')).toBe('Aliya Seytkali');
+  expect(transliterate('Щукин Ёжик Әлібек')).toBe('Shchukin Ezhik Alibek');
+  expect(exportFileName({ contacts: { fullName: 'Виктор Петренко', location: '', phone: '', email: '', links: [] } } as never, 'en', 'pdf'))
+    .toBe('Viktor_Petrenko_resume.pdf');
+
+  // интерфейс на английском, резюме русское: по умолчанию файл на русском
+  await optimize(page, 'viktor-senior.docx', 'senior-supply-chain-en', 'en');
+  await expect(page.getByTestId('export-lang')).toHaveValue('ru');
+  let docx = await download(page, 'docx');
+  expect(docx.name).toBe('Виктор_Петренко_резюме.docx');
+  expect(docx.text).toContain('Опыт работы');
+  expect(docx.text).not.toContain('Professional Summary');
+
+  // выбрали английский: заголовки и имя файла на английском, выбор переживает перезагрузку
+  await page.getByTestId('export-lang').selectOption('en');
+  docx = await download(page, 'docx');
+  expect(docx.name).toBe('Viktor_Petrenko_resume.docx');
+  expect(docx.text).toContain('Experience');
+  expect(docx.text).toContain('Виктор Петренко'); // текст резюме не меняется
+  await page.reload();
+  await expect(page.getByTestId('export-lang')).toHaveValue('en');
+  const pdf = await download(page, 'pdf');
+  expect(pdf.name).toBe('Viktor_Petrenko_resume.pdf');
+  // в интерфейсе по-прежнему английский
+  await expect(page.getByTestId('tab-resume')).toHaveText('Optimized Resume');
+});

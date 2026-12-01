@@ -169,6 +169,7 @@ export const t = {
     wordDocx: "Word (DOCX)",
     removeFile: "Remove file",
     downloadTitle: "Done editing? Download your resume",
+    fileLanguage: "File language:",
   },
   es: {
     appName: 'ATS CV Builder',
@@ -322,6 +323,7 @@ export const t = {
     wordDocx: "Word (DOCX)",
     removeFile: "Quitar archivo",
     downloadTitle: "¿Terminaste? Descarga tu currículum",
+    fileLanguage: "Idioma del archivo:",
   },
   fr: {
     appName: 'ATS CV Builder',
@@ -475,6 +477,7 @@ export const t = {
     wordDocx: "Word (DOCX)",
     removeFile: "Retirer le fichier",
     downloadTitle: "Terminé ? Téléchargez votre CV",
+    fileLanguage: "Langue du fichier :",
   },
   ru: {
     appName: 'ATS CV Builder',
@@ -638,6 +641,7 @@ export const t = {
     wordDocx: "Word (DOCX)",
     removeFile: "Убрать файл",
     downloadTitle: "Готово? Скачайте резюме",
+    fileLanguage: "Язык файла:",
   },
 } as const;
 

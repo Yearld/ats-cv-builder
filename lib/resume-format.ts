@@ -59,10 +59,50 @@ export function showSkillCategory(category: string, lang: Lang): boolean {
   return c !== EXPORT_HEADINGS[lang].skills.toLowerCase() && !GENERIC_SKILL_LABELS.has(c);
 }
 
+// Кириллица → латиница (упрощённо, как в загранпаспорте), включая казахские и украинские буквы (R2-06)
+const TRANSLIT: Record<string, string> = {
+  а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l',
+  м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'kh', ц: 'ts', ч: 'ch', ш: 'sh',
+  щ: 'shch', ъ: '', ы: 'y', ь: '', э: 'e', ю: 'yu', я: 'ya',
+  ә: 'a', ғ: 'g', қ: 'q', ң: 'n', ө: 'o', ұ: 'u', ү: 'u', һ: 'h', і: 'i', є: 'ye', ї: 'yi', ґ: 'g',
+};
+
+export function transliterate(text: string): string {
+  let out = '';
+  for (const ch of Array.from(text)) {
+    const lower = ch.toLowerCase();
+    const t = TRANSLIT[lower];
+    if (t === undefined) { out += ch; continue; }
+    out += ch !== lower && t ? t[0].toUpperCase() + t.slice(1) : t;
+  }
+  return out;
+}
+
+/**
+ * Язык файла по умолчанию (R2-06): русский, если в резюме больше кириллицы, чем латиницы;
+ * иначе язык интерфейса (а при русском интерфейсе и латинском резюме — английский).
+ */
+export function guessResumeLang(resume: OptimizedResume, uiLang: Lang): Lang {
+  const strings: string[] = [];
+  const walk = (v: unknown) => {
+    if (typeof v === 'string') strings.push(v);
+    else if (Array.isArray(v)) v.forEach(walk);
+    else if (v && typeof v === 'object') Object.values(v as Record<string, unknown>).forEach(walk);
+  };
+  walk({ ...resume, missingInfo: [] });
+  const text = strings.join(' ');
+  const cyr = (text.match(/[А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі]/g) ?? []).length;
+  const lat = (text.match(/[A-Za-z]/g) ?? []).length;
+  if (cyr > lat) return 'ru';
+  return uiLang === 'ru' ? 'en' : uiLang;
+}
+
 /** Имя файла: «Виктор_Петренко_резюме.pdf»; без имени — «resume.pdf» на языке резюме. */
 export function exportFileName(resume: OptimizedResume, lang: Lang, ext: 'pdf' | 'docx'): string {
   const word = EXPORT_HEADINGS[lang].resumeWord;
-  const name = (resume.contacts?.fullName ?? '')
+  const fullName = resume.contacts?.fullName ?? '';
+  // Файл не на русском — имя латиницей: «Viktor_Petrenko_resume.pdf» (R2-06)
+  const name = (lang === 'ru' ? fullName : transliterate(fullName))
     .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '')
     .trim()
     .split(/\s+/)

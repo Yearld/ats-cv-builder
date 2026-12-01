@@ -5,11 +5,11 @@ import { useRouter } from 'next/navigation';
 import type { PipelineResult, OptimizedResume, ExperienceEntry, SkillGroup, ContactInfo, EducationEntry, LanguageEntry } from '@/types/cv';
 import Sidebar from '@/components/Sidebar';
 import Tutorial from '@/components/Tutorial';
-import { t, detectLang, type Lang } from '@/lib/i18n';
-import { emptyContacts, exportFileName, fingerprint, normalizeContacts, resumeToPlainText } from '@/lib/resume-format';
+import { t, detectLang, isLang, LANGUAGES, type Lang } from '@/lib/i18n';
+import { emptyContacts, exportFileName, fingerprint, guessResumeLang, normalizeContacts, resumeToPlainText } from '@/lib/resume-format';
 import { pdfUnsupportedChars } from '@/lib/pdf-text';
 import { scoreTone, TONE_STYLE, type Tone } from '@/lib/score';
-import { DRAFT_KEY, EDITED_KEY, SOURCE_KEY, readJSON, writeJSON, type Draft } from '@/lib/session';
+import { DRAFT_KEY, EDITED_KEY, FILE_LANG_KEY, SOURCE_KEY, readJSON, writeJSON, type Draft } from '@/lib/session';
 
 type Tab = 'chance' | 'analysis' | 'ats' | 'gap' | 'resume' | 'scores';
 type Tr = (typeof t)[Lang];
@@ -30,6 +30,8 @@ export default function ResultPage() {
   const [hasEdits, setHasEdits] = useState(false);
   const [sourceText, setSourceText] = useState('');
   const [compareOpen, setCompareOpen] = useState(false);
+  // R2-06: язык файла (заголовки разделов и имя файла) отдельно от языка интерфейса
+  const [fileLang, setFileLang] = useState<Lang>('en');
 
   useEffect(() => {
     const stored = sessionStorage.getItem('pipelineResult');
@@ -48,10 +50,18 @@ export default function ResultPage() {
     setSourceText(readJSON<{ text: string }>(SOURCE_KEY)?.text ?? '');
     const l = detectLang(sessionStorage.getItem('lang') || localStorage.getItem('lang'), navigator.languages);
     setLang(l);
+    const savedFileLang = readJSON<{ key: string; lang: string }>(FILE_LANG_KEY);
+    setFileLang(savedFileLang && savedFileLang.key === resultKey.current && isLang(savedFileLang.lang)
+      ? savedFileLang.lang : guessResumeLang(resume, l));
     document.documentElement.lang = l;
   }, [router]);
 
   useEffect(() => () => { if (noticeTimer.current) clearTimeout(noticeTimer.current); }, []);
+
+  function changeFileLang(l: Lang) {
+    setFileLang(l);
+    writeJSON(FILE_LANG_KEY, { key: resultKey.current, lang: l });
+  }
 
   /** Правка в редакторе: обновить состояние и сразу сохранить в sessionStorage (R1-27). */
   function editResume(r: OptimizedResume) {
@@ -76,7 +86,7 @@ export default function ResultPage() {
       reuse: 'plain',
     };
     const draft: Draft = hasEdits && editableResume
-      ? { ...base, inputMode: 'text', fileName: '', resumeText: resumeToPlainText(editableResume, lang), reuse: 'edited' }
+      ? { ...base, inputMode: 'text', fileName: '', resumeText: resumeToPlainText(editableResume, fileLang), reuse: 'edited' }
       : base;
     if (!draft.resumeText.trim()) draft.reuse = undefined;
     writeJSON(DRAFT_KEY, draft);
@@ -114,11 +124,11 @@ export default function ResultPage() {
       const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL ?? ''}/api/export`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ resume: editableResume, format, language: lang }),
+        body: JSON.stringify({ resume: editableResume, format, language: fileLang }),
       });
       if (!res.ok) { showNotice(false, tr.exportFailed, where); return; }
       const blob = await res.blob();
-      const fileName = exportFileName(editableResume, lang, format);
+      const fileName = exportFileName(editableResume, fileLang, format);
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -135,6 +145,16 @@ export default function ResultPage() {
       setExporting(null);
     }
   }
+
+  const fileLangSelect = (testId: string) => (
+    <label className="flex items-center gap-2 text-sm text-gray-700">
+      <span>{tr.fileLanguage}</span>
+      <select data-testid={testId} value={fileLang} onChange={e => isLang(e.target.value) && changeFileLang(e.target.value)}
+        className="rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500">
+        {LANGUAGES.map(l => <option key={l.code} value={l.code}>{l.label}</option>)}
+      </select>
+    </label>
+  );
 
   const noticeBox = exportNotice && (
     <div data-testid="export-notice" role="status" aria-live="polite"
@@ -211,6 +231,8 @@ export default function ResultPage() {
               </button>
             </div>
           </div>
+
+          <div className="mb-4 -mt-3 flex md:justify-end">{fileLangSelect('export-lang')}</div>
 
           {pdfDropped.length > 0 && (
             <div data-testid="pdf-unsupported-warning" role="note"
@@ -382,7 +404,7 @@ export default function ResultPage() {
                       {compareOpen ? tr.compareHide : tr.compareShow}
                     </button>
                     {compareOpen && (
-                      <CompareView original={sourceText} current={resumeToPlainText(editableResume, lang)} tr={tr} />
+                      <CompareView original={sourceText} current={resumeToPlainText(editableResume, fileLang)} tr={tr} />
                     )}
                   </div>
                 )}
@@ -397,7 +419,10 @@ export default function ResultPage() {
                     </div>
                   )}
                   {exportNotice?.where === 'bottom' && noticeBox}
-                  <p className="mb-2 text-sm font-semibold text-gray-800">{tr.downloadTitle}</p>
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm font-semibold text-gray-800">{tr.downloadTitle}</p>
+                    {fileLangSelect('export-lang-bottom')}
+                  </div>
                   <div className="flex flex-wrap gap-2">
                     <button data-testid="export-pdf-bottom" onClick={() => handleExport('pdf', 'bottom')} disabled={!!exporting}
                       className="flex-1 sm:flex-none bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 text-white text-sm font-medium px-5 py-2.5 rounded-lg">

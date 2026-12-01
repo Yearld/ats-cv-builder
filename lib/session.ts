@@ -7,6 +7,8 @@
 export const DRAFT_KEY = 'homeDraft';
 /** Исходный текст резюме для сравнения «было → стало» (R1-14). */
 export const SOURCE_KEY = 'sourceResume';
+/** Выбранный язык файла: { key: отпечаток pipelineResult, lang } (R2-06). */
+export const FILE_LANG_KEY = 'exportFileLang';
 /** Правки из редактора: { key: отпечаток pipelineResult, resume } (R1-27). */
 export const EDITED_KEY = 'editedResume';
 
