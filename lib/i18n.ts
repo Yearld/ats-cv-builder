@@ -48,7 +48,8 @@ export const t = {
     howToUse: 'How to Use',
     myOptimizations: 'My Optimizations',
     about: 'About',
-    optimizationsRemaining: 'optimizations remaining',
+    // R1-22: слова после числа согласованы с числом («1 optimization remaining»)
+    optimizationsRemaining: (n: number) => (n === 1 ? 'optimization remaining' : 'optimizations remaining'),
     used: 'Used',
     // Боковое меню (R1-18)
     openMenu: 'Open menu',
@@ -178,7 +179,7 @@ export const t = {
     howToUse: 'Cómo Usar',
     myOptimizations: 'Mis Optimizaciones',
     about: 'Acerca de',
-    optimizationsRemaining: 'optimizaciones restantes',
+    optimizationsRemaining: (n: number) => (n === 1 ? 'optimización restante' : 'optimizaciones restantes'),
     used: 'Usadas',
     openMenu: 'Abrir menú',
     closeMenu: 'Cerrar menú',
@@ -307,7 +308,7 @@ export const t = {
     howToUse: 'Comment Utiliser',
     myOptimizations: 'Mes Optimisations',
     about: 'À Propos',
-    optimizationsRemaining: 'optimisations restantes',
+    optimizationsRemaining: (n: number) => (n === 0 || n === 1 ? 'optimisation restante' : 'optimisations restantes'),
     used: 'Utilisées',
     openMenu: 'Ouvrir le menu',
     closeMenu: 'Fermer le menu',
@@ -436,7 +437,11 @@ export const t = {
     howToUse: 'Как пользоваться',
     myOptimizations: 'Мои оптимизации',
     about: 'О приложении',
-    optimizationsRemaining: 'оптимизаций осталось',
+    optimizationsRemaining: (n: number) => {
+      const m10 = n % 10, m100 = n % 100;
+      if (m10 === 1 && m100 !== 11) return 'оптимизация осталась';
+      return m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? 'оптимизации осталось' : 'оптимизаций осталось';
+    },
     used: 'Использовано',
     openMenu: 'Открыть меню',
     closeMenu: 'Закрыть меню',

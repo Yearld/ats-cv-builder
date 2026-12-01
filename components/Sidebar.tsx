@@ -116,7 +116,7 @@ export default function Sidebar({ open, onClose, lang, onShowTutorial }: Sidebar
             <div className="space-y-1">
               {([
                 { id: 'tutorial', label: tr.howToUse, sub: tr.menuTutorialSub },
-                { id: 'credits', label: tr.myOptimizations, sub: paidMode ? `${remaining} ${tr.optimizationsRemaining}` : tr.freeNow },
+                { id: 'credits', label: tr.myOptimizations, sub: paidMode ? `${remaining} ${tr.optimizationsRemaining(remaining)}` : tr.freeNow },
                 { id: 'about', label: tr.about, sub: tr.menuAboutSub },
               ] as const).map(item => (
                 <button key={item.id} onClick={() => {
@@ -144,7 +144,7 @@ export default function Sidebar({ open, onClose, lang, onShowTutorial }: Sidebar
                 {paidMode ? (
                   <>
                     <p className="text-4xl font-bold text-blue-700">{remaining}</p>
-                    <p className="text-sm text-blue-800 mt-1">{tr.optimizationsRemaining}</p>
+                    <p className="text-sm text-blue-800 mt-1">{tr.optimizationsRemaining(remaining)}</p>
                   </>
                 ) : (
                   <>
