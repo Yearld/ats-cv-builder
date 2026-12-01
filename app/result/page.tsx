@@ -159,7 +159,11 @@ export default function ResultPage() {
   }
 
   // R2-09: подпись честно говорит, что меняется (заголовки и имя файла), а что нет (текст не переводится)
-  const fileLangSelect = (testId: string) => (
+  const fileLangHint = (testId: string, cls = '') => (
+    <p id={`${testId}-hint`} data-testid={`${testId}-hint`} className={`text-sm text-gray-600 ${cls}`}>{tr.fileLanguageHint}</p>
+  );
+  // hintBelow — подпись выводится отдельно (под редактором — под кнопками, чтобы они стояли рядом с предупреждением R2-04)
+  const fileLangSelect = (testId: string, hintBelow = false) => (
     <div className="flex flex-col gap-1 md:items-end">
       <label className="flex items-center gap-2 text-sm text-gray-700">
         <span>{tr.fileLanguage}</span>
@@ -169,7 +173,7 @@ export default function ResultPage() {
           {LANGUAGES.map(l => <option key={l.code} value={l.code}>{l.label}</option>)}
         </select>
       </label>
-      <p id={`${testId}-hint`} data-testid={`${testId}-hint`} className="text-sm text-gray-600 md:text-right">{tr.fileLanguageHint}</p>
+      {!hintBelow && fileLangHint(testId, 'md:text-right')}
     </div>
   );
 
@@ -438,7 +442,7 @@ export default function ResultPage() {
                   {exportNotice?.where === 'bottom' && noticeBox}
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                     <p className="text-sm font-semibold text-gray-800">{tr.downloadTitle}</p>
-                    {fileLangSelect('export-lang-bottom')}
+                    {fileLangSelect('export-lang-bottom', true)}
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <button data-testid="export-pdf-bottom" onClick={() => handleExport('pdf', 'bottom')} disabled={!!exporting}
@@ -450,6 +454,7 @@ export default function ResultPage() {
                       {exporting === 'docx' ? tr.generating : tr.wordDocx}
                     </button>
                   </div>
+                  {fileLangHint('export-lang-bottom', 'mt-2')}
                 </div>
               </div>
             )}
