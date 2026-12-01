@@ -494,7 +494,7 @@ export default function HomePage() {
                     const state = i < current ? 'done' : i === current ? 'current' : 'pending';
                     return (
                       <li key={stage} data-testid="optimize-stage" data-state={state} aria-current={state === 'current' ? 'step' : undefined}
-                        className={`flex items-center gap-2 ${state === 'pending' ? 'text-blue-800/70' : ''} ${state === 'current' ? 'font-semibold' : ''}`}>
+                        className={`flex items-center gap-2 ${state === 'pending' ? 'text-blue-800' : ''} ${state === 'current' ? 'font-semibold' : ''}`}>
                         <span aria-hidden="true" className="inline-flex w-4 justify-center">
                           {state === 'done' ? '✓' : state === 'current' ? (
                             <svg className="animate-spin h-3.5 w-3.5" viewBox="0 0 24 24" fill="none">
