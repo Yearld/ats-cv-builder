@@ -19,7 +19,8 @@ export default function ResultPage() {
   const [activeTab, setActiveTab] = useState<Tab>('chance');
   const [editableResume, setEditableResume] = useState<OptimizedResume | null>(null);
   const [exporting, setExporting] = useState<'pdf' | 'docx' | null>(null);
-  const [exportNotice, setExportNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  // where — у какой панели кнопок показать уведомление: вверху страницы или под редактором (R2-04)
+  const [exportNotice, setExportNotice] = useState<{ ok: boolean; text: string; where: 'top' | 'bottom' } | null>(null);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [showTutorial, setShowTutorial] = useState(false);
@@ -98,13 +99,13 @@ export default function ResultPage() {
   // R1-23: проверяем только то, что попадает в PDF (missingInfo в файл не печатается)
   const pdfDropped = useMemo(() => (editableResume ? pdfUnsupportedChars({ ...editableResume, missingInfo: [] }) : []), [editableResume]);
 
-  function showNotice(ok: boolean, text: string) {
-    setExportNotice({ ok, text });
+  function showNotice(ok: boolean, text: string, where: 'top' | 'bottom') {
+    setExportNotice({ ok, text, where });
     if (noticeTimer.current) clearTimeout(noticeTimer.current);
     noticeTimer.current = setTimeout(() => setExportNotice(null), 8000);
   }
 
-  async function handleExport(format: 'pdf' | 'docx') {
+  async function handleExport(format: 'pdf' | 'docx', where: 'top' | 'bottom' = 'top') {
     if (!editableResume) return;
     setExporting(format);
     setExportNotice(null);
@@ -114,7 +115,7 @@ export default function ResultPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ resume: editableResume, format, language: lang }),
       });
-      if (!res.ok) { showNotice(false, tr.exportFailed); return; }
+      if (!res.ok) { showNotice(false, tr.exportFailed, where); return; }
       const blob = await res.blob();
       const fileName = exportFileName(editableResume, lang, format);
       const url = URL.createObjectURL(blob);
@@ -126,13 +127,23 @@ export default function ResultPage() {
       a.remove();
       // Немедленный revoke может сорвать имя файла (Chromium сохраняет как «download»)
       setTimeout(() => URL.revokeObjectURL(url), 30_000);
-      showNotice(true, `${tr.exportDone} ${fileName}. ${tr.exportDoneHint}`);
+      showNotice(true, `${tr.exportDone} ${fileName}. ${tr.exportDoneHint}`, where);
     } catch {
-      showNotice(false, tr.exportFailed);
+      showNotice(false, tr.exportFailed, where);
     } finally {
       setExporting(null);
     }
   }
+
+  const noticeBox = exportNotice && (
+    <div data-testid="export-notice" role="status" aria-live="polite"
+      className={`mb-4 rounded-xl border px-4 py-3 text-sm flex items-start gap-3 ${
+        exportNotice.ok ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800'
+      }`}>
+      <span className="flex-1 break-words">{exportNotice.text}</span>
+      <button onClick={() => setExportNotice(null)} aria-label={tr.closeNotice} className="opacity-60 hover:opacity-100"><span aria-hidden="true">×</span></button>
+    </div>
+  );
 
   if (!result || !editableResume) {
     return (
@@ -208,15 +219,7 @@ export default function ResultPage() {
             </div>
           )}
 
-          {exportNotice && (
-            <div data-testid="export-notice" role="status" aria-live="polite"
-              className={`mb-4 rounded-xl border px-4 py-3 text-sm flex items-start gap-3 ${
-                exportNotice.ok ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800'
-              }`}>
-              <span className="flex-1 break-words">{exportNotice.text}</span>
-              <button onClick={() => setExportNotice(null)} aria-label={tr.closeNotice} className="opacity-60 hover:opacity-100"><span aria-hidden="true">×</span></button>
-            </div>
-          )}
+          {exportNotice?.where === 'top' && noticeBox}
 
           {/* Tabs: на телефоне сеткой (все вкладки видны сразу), на широком экране в одну строку */}
           <div ref={tabsRef} className="grid grid-cols-2 sm:grid-cols-3 md:flex gap-1 bg-gray-100 rounded-xl p-1 mb-6 md:overflow-x-auto">
@@ -384,6 +387,28 @@ export default function ResultPage() {
                   </div>
                 )}
                 <ResumeEditor resume={editableResume} onChange={editResume} tr={tr} />
+
+                {/* R2-04: кнопки скачивания и предупреждение о символах — и под редактором, где заканчивается правка */}
+                <div data-testid="editor-export-bar" className="mt-6 border-t border-gray-200 pt-4">
+                  {pdfDropped.length > 0 && (
+                    <div data-testid="pdf-unsupported-warning-inline" role="note"
+                      className="mb-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 break-words">
+                      {tr.pdfUnsupported(pdfDropped.join(' '))}
+                    </div>
+                  )}
+                  {exportNotice?.where === 'bottom' && noticeBox}
+                  <p className="mb-2 text-sm font-semibold text-gray-800">{tr.downloadTitle}</p>
+                  <div className="flex flex-wrap gap-2">
+                    <button data-testid="export-pdf-bottom" onClick={() => handleExport('pdf', 'bottom')} disabled={!!exporting}
+                      className="flex-1 sm:flex-none bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 text-white text-sm font-medium px-5 py-2.5 rounded-lg">
+                      {exporting === 'pdf' ? tr.generating : 'PDF'}
+                    </button>
+                    <button data-testid="export-docx-bottom" onClick={() => handleExport('docx', 'bottom')} disabled={!!exporting}
+                      className="flex-1 sm:flex-none bg-gray-800 hover:bg-gray-900 disabled:bg-gray-400 text-white text-sm font-medium px-5 py-2.5 rounded-lg">
+                      {exporting === 'docx' ? tr.generating : tr.wordDocx}
+                    </button>
+                  </div>
+                </div>
               </div>
             )}
 

@@ -168,6 +168,7 @@ export const t = {
     goToResume: "Review and download your resume →",
     wordDocx: "Word (DOCX)",
     removeFile: "Remove file",
+    downloadTitle: "Done editing? Download your resume",
   },
   es: {
     appName: 'ATS CV Builder',
@@ -320,6 +321,7 @@ export const t = {
     goToResume: "Revisar y descargar el currículum →",
     wordDocx: "Word (DOCX)",
     removeFile: "Quitar archivo",
+    downloadTitle: "¿Terminaste? Descarga tu currículum",
   },
   fr: {
     appName: 'ATS CV Builder',
@@ -472,6 +474,7 @@ export const t = {
     goToResume: "Vérifier et télécharger le CV →",
     wordDocx: "Word (DOCX)",
     removeFile: "Retirer le fichier",
+    downloadTitle: "Terminé ? Téléchargez votre CV",
   },
   ru: {
     appName: 'ATS CV Builder',
@@ -634,6 +637,7 @@ export const t = {
     goToResume: "Проверить и скачать резюме →",
     wordDocx: "Word (DOCX)",
     removeFile: "Убрать файл",
+    downloadTitle: "Готово? Скачайте резюме",
   },
 } as const;
 

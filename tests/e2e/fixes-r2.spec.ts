@@ -366,3 +366,24 @@ test('R2-03: навыки и достижения видны целиком (п�
   await skills.pressSequentially(', Power BI');
   await expect(skills).toHaveValue(/Excel, Power BI$/);
 });
+
+test('R2-04: предупреждение о символах вне PDF и кнопки скачивания есть и под редактором', async ({ page }) => {
+  await optimize(page, 'viktor-senior.pdf', 'senior-logistics-head-ru');
+  await page.getByTestId('tab-resume').click();
+  await expect(page.getByTestId('pdf-unsupported-warning-inline')).toHaveCount(0);
+  await page.getByTestId('contact-location').fill('Новосибирск 王');
+  const bar = page.getByTestId('editor-export-bar');
+  await bar.scrollIntoViewIfNeeded();
+  const inline = page.getByTestId('pdf-unsupported-warning-inline');
+  await expect(inline).toBeVisible();
+  await expect(inline).toContainText('王');
+  await expect(inline).toContainText('Word (DOCX)');
+  // кнопка PDF рядом с предупреждением
+  const [w, b] = [await inline.boundingBox(), await page.getByTestId('export-pdf-bottom').boundingBox()];
+  expect(b!.y - (w!.y + w!.height)).toBeLessThan(120);
+  const dl = page.waitForEvent('download');
+  await page.getByTestId('export-docx-bottom').click();
+  expect((await dl).suggestedFilename()).toBe('Виктор_Петренко_резюме.docx');
+  await expect(bar.getByTestId('export-notice')).toContainText('Виктор_Петренко_резюме.docx');
+  await expect(bar.getByTestId('export-notice')).toBeInViewport();
+});
