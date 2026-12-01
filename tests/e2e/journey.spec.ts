@@ -62,8 +62,8 @@ test('взрослый: PDF → экспорт DOCX сохраняет факт�
   for (const fact of ['СибТоргДистрибуция', '99,4%', '17%', '140']) expect(text).toContain(fact);
 });
 
-// Известные баги из аудита 2026-12-01. Тесты оставлены падающими намеренно:
-// их должен починить программист в цикле агентов (docs/agent-loop/registry.md).
+// Известные баги из аудита 2026-12-01 (R1-01, R1-02), исправлены в круге 1.
+// Подробные регрессионные тесты: tests/e2e/fixes-r1.spec.ts.
 test('экспорт PDF сохраняет кириллицу', async ({ page }) => {
   await optimize(page, 'viktor-senior.pdf', 'senior-logistics-head-ru');
   const text = await download(page, 'pdf');

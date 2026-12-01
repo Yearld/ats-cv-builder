@@ -2,7 +2,12 @@ import { defineConfig, devices } from '@playwright/test';
 
 // E2E-тесты идут против dev-сервера в режиме заглушек LLM (LLM_MOCK=1): без ключа API и без расходов.
 const PORT = Number(process.env.E2E_PORT ?? 3100);
-const launchOptions = process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {};
+// Без UTF-8-локали Chromium не может сохранить файл с кириллическим именем и называет его «download».
+const browserEnv = { ...process.env, LANG: process.env.LANG || 'C.UTF-8' } as Record<string, string>;
+const launchOptions = {
+  ...(process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {}),
+  env: browserEnv,
+};
 
 export default defineConfig({
   testDir: 'tests/e2e',
