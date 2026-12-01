@@ -6,12 +6,14 @@ import type { PipelineResult, OptimizedResume, ExperienceEntry, SkillGroup, Cont
 import Sidebar from '@/components/Sidebar';
 import Tutorial from '@/components/Tutorial';
 import { t, detectLang, isLang, LANGUAGES, type Lang } from '@/lib/i18n';
-import { emptyContacts, exportFileName, fingerprint, guessResumeLang, normalizeContacts, resumeToPlainText } from '@/lib/resume-format';
+import { contactsDiffer, emptyContacts, exportFileName, fingerprint, guessResumeLang, normalizeContacts, resumeToPlainText, SECTION_HEADING_LINES, tidySourceText } from '@/lib/resume-format';
 import { pdfUnsupportedChars } from '@/lib/pdf-text';
 import { scoreTone, TONE_STYLE, type Tone } from '@/lib/score';
 import { DRAFT_KEY, EDITED_KEY, FILE_LANG_KEY, RESULT_STATE_KEYS, SOURCE_KEY, readJSON, removeKeys, writeJSON, type Draft, type OriginalResume, type SourceData } from '@/lib/session';
 
 type Tab = 'chance' | 'analysis' | 'ats' | 'gap' | 'resume' | 'scores';
+/** Где нажали «Скачать»: вверху страницы, под редактором или на закреплённой панели телефона (R3-03). */
+type ExportWhere = 'top' | 'bottom' | 'sticky';
 type Tr = (typeof t)[Lang];
 
 export default function ResultPage() {
@@ -21,7 +23,7 @@ export default function ResultPage() {
   const [editableResume, setEditableResume] = useState<OptimizedResume | null>(null);
   const [exporting, setExporting] = useState<'pdf' | 'docx' | null>(null);
   // where — у какой панели кнопок показать уведомление: вверху страницы или под редактором (R2-04)
-  const [exportNotice, setExportNotice] = useState<{ ok: boolean; text: string; where: 'top' | 'bottom' } | null>(null);
+  const [exportNotice, setExportNotice] = useState<{ ok: boolean; text: string; where: ExportWhere } | null>(null);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [showTutorial, setShowTutorial] = useState(false);
@@ -94,7 +96,13 @@ export default function ResultPage() {
         inputMode: original.inputMode, resumeText: original.text, fileName: original.fileName,
         jobDescription: '', extraFiles, reuse: edited ? 'original' : 'plain',
       };
-      if (edited) draft.reuseChoice = { original, edited, job: result?.jobAnalysis?.jobTitle ?? '' };
+      if (edited) {
+        draft.reuseChoice = { original, edited, job: result?.jobAnalysis?.jobTitle ?? '' };
+        // R2-12: исправленные имя и контакты переходят в новый результат при любом выборе
+        if (editableResume && contactsDiffer(editableResume.contacts, result?.optimizedResume?.contacts)) {
+          draft.reuseChoice.contacts = normalizeContacts(editableResume.contacts);
+        }
+      }
     } else if (edited) {
       // исходный текст недоступен (хранилище очищено) — остаётся только версия с правками
       draft = { inputMode: 'text', resumeText: edited, fileName: '', jobDescription: '', extraFiles, reuse: 'edited' };
@@ -111,6 +119,23 @@ export default function ResultPage() {
     router.push('/');
   }
 
+  // R3-03: на телефоне панель PDF / Word закреплена внизу, когда обе обычные панели кнопок вне экрана
+  const topExportRef = useRef<HTMLDivElement>(null);
+  const bottomExportRef = useRef<HTMLDivElement>(null);
+  const [exportBarsVisible, setExportBarsVisible] = useState(true);
+  const ready = !!result && !!editableResume;
+  useEffect(() => {
+    if (!ready || typeof IntersectionObserver === 'undefined') return;
+    const seen = new Map<Element, boolean>();
+    const io = new IntersectionObserver(entries => {
+      for (const e of entries) seen.set(e.target, e.isIntersecting);
+      setExportBarsVisible(Array.from(seen.values()).some(Boolean));
+    });
+    for (const el of [topExportRef.current, bottomExportRef.current]) if (el) { seen.set(el, false); io.observe(el); }
+    return () => io.disconnect();
+  }, [ready, activeTab]);
+  const showSticky = !exportBarsVisible;
+
   const tr = t[lang];
   const tabsRef = useRef<HTMLDivElement>(null);
   function openTab(tab: Tab) {
@@ -122,13 +147,13 @@ export default function ResultPage() {
   // R1-23: проверяем только то, что попадает в PDF (missingInfo в файл не печатается)
   const pdfDropped = useMemo(() => (editableResume ? pdfUnsupportedChars({ ...editableResume, missingInfo: [] }) : []), [editableResume]);
 
-  function showNotice(ok: boolean, text: string, where: 'top' | 'bottom') {
+  function showNotice(ok: boolean, text: string, where: ExportWhere) {
     setExportNotice({ ok, text, where });
     if (noticeTimer.current) clearTimeout(noticeTimer.current);
     noticeTimer.current = setTimeout(() => setExportNotice(null), 8000);
   }
 
-  async function handleExport(format: 'pdf' | 'docx', where: 'top' | 'bottom' = 'top') {
+  async function handleExport(format: 'pdf' | 'docx', where: ExportWhere = 'top') {
     if (!editableResume) return;
     setExporting(format);
     setExportNotice(null);
@@ -215,7 +240,7 @@ export default function ResultPage() {
 
   return (
     <>
-      <main className="min-h-screen bg-gray-50 p-4">
+      <main className="min-h-screen bg-gray-50 p-4 pb-24 md:pb-4">
         <div className="max-w-4xl mx-auto">
           {/* Header: на телефоне кнопки уходят во вторую строку, чтобы не перекрывать заголовок */}
           <div className="flex flex-col gap-3 mb-6 md:flex-row md:items-center">
@@ -233,7 +258,7 @@ export default function ResultPage() {
                 </p>
               </div>
             </div>
-            <div className="flex flex-wrap gap-2 md:flex-shrink-0">
+            <div ref={topExportRef} className="flex flex-wrap gap-2 md:flex-shrink-0">
               <button data-testid="export-pdf" onClick={() => handleExport('pdf')} disabled={!!exporting}
                 className="flex-1 sm:flex-none bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 text-white text-sm font-medium px-4 py-2 rounded-lg">
                 {exporting === 'pdf' ? tr.generating : 'PDF'}
@@ -425,14 +450,14 @@ export default function ResultPage() {
                       {compareOpen ? tr.compareHide : tr.compareShow}
                     </button>
                     {compareOpen && (
-                      <CompareView original={sourceText} current={resumeToPlainText(editableResume, fileLang)} tr={tr} />
+                      <CompareView original={sourceText} current={resumeToPlainText(editableResume, fileLang)} tr={tr} edited={hasEdits} />
                     )}
                   </div>
                 )}
-                <ResumeEditor resume={editableResume} onChange={editResume} tr={tr} />
+                <ResumeEditor resume={editableResume} onChange={editResume} tr={tr} raiseToast={showSticky} />
 
                 {/* R2-04: кнопки скачивания и предупреждение о символах — и под редактором, где заканчивается правка */}
-                <div data-testid="editor-export-bar" className="mt-6 border-t border-gray-200 pt-4">
+                <div ref={bottomExportRef} data-testid="editor-export-bar" className="mt-6 border-t border-gray-200 pt-4">
                   {pdfDropped.length > 0 && (
                     <div data-testid="pdf-unsupported-warning-inline" role="note"
                       className="mb-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 break-words">
@@ -490,6 +515,24 @@ export default function ResultPage() {
         </div>
       </main>
 
+      {/* R3-03: закреплённая панель скачивания на телефоне */}
+      {showSticky && (
+        <div data-testid="sticky-export-bar" role="region" aria-label={tr.stickyExportLabel}
+          className="md:hidden fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-2px_8px_rgba(0,0,0,0.06)]">
+          {exportNotice?.where === 'sticky' && noticeBox}
+          <div className="flex gap-2">
+            <button data-testid="sticky-export-pdf" onClick={() => handleExport('pdf', 'sticky')} disabled={!!exporting}
+              className="flex-1 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 text-white text-sm font-medium px-4 py-2.5 rounded-lg">
+              {exporting === 'pdf' ? tr.generating : 'PDF'}
+            </button>
+            <button data-testid="sticky-export-docx" onClick={() => handleExport('docx', 'sticky')} disabled={!!exporting}
+              className="flex-1 bg-gray-800 hover:bg-gray-900 disabled:bg-gray-400 text-white text-sm font-medium px-4 py-2.5 rounded-lg">
+              {exporting === 'docx' ? tr.generating : tr.wordDocx}
+            </button>
+          </div>
+        </div>
+      )}
+
       <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} lang={lang} onShowTutorial={() => setShowTutorial(true)} />
       {showTutorial && <Tutorial onClose={() => setShowTutorial(false)} lang={lang} />}
     </>
@@ -503,18 +546,26 @@ const WORD_RE = new RegExp('[\\p{L}\\p{N}]+', 'gu');
  * Сравнение «было → стало» (R1-14): исходный текст резюме и текущая версия (с правками из редактора).
  * В «стало» выделены слова и числа, которых не было в исходном тексте, — их стоит проверить.
  */
-function CompareView({ original, current, tr }: { original: string; current: string; tr: Tr }) {
-  const known = useMemo(() => new Set((original.match(WORD_RE) ?? []).map(w => w.toLowerCase())), [original]);
+function CompareView({ original, current, tr, edited }: { original: string; current: string; tr: Tr; edited: boolean }) {
+  // R2-15, R3-05: в «Было» без лишних пустых строк и без переносов строк из вёрстки PDF
+  const shownOriginal = useMemo(() => tidySourceText(original), [original]);
+  const known = useMemo(() => new Set(
+    [...(original.match(WORD_RE) ?? []), ...(shownOriginal.match(WORD_RE) ?? [])].map(w => w.toLowerCase()),
+  ), [original, shownOriginal]);
   const parts = useMemo(() => {
     const out: { text: string; added: boolean }[] = [];
-    let last = 0;
-    for (const m of Array.from(current.matchAll(WORD_RE))) {
-      const i = m.index ?? 0;
-      if (i > last) out.push({ text: current.slice(last, i), added: false });
-      out.push({ text: m[0], added: !known.has(m[0].toLowerCase()) });
-      last = i + m[0].length;
+    for (const line of current.split(/(\n)/)) {
+      // R2-15: заголовки разделов ставит само приложение — это не новые факты, не подсвечиваем
+      const heading = SECTION_HEADING_LINES.has(line.trim().toLowerCase());
+      let last = 0;
+      for (const m of Array.from(line.matchAll(WORD_RE))) {
+        const i = m.index ?? 0;
+        if (i > last) out.push({ text: line.slice(last, i), added: false });
+        out.push({ text: m[0], added: !heading && !known.has(m[0].toLowerCase()) });
+        last = i + m[0].length;
+      }
+      if (last < line.length) out.push({ text: line.slice(last), added: false });
     }
-    if (last < current.length) out.push({ text: current.slice(last), added: false });
     return out;
   }, [current, known]);
   const boxCls = 'max-h-[28rem] overflow-auto whitespace-pre-wrap break-words rounded-xl border border-gray-200 bg-gray-50 p-3 text-sm text-gray-900';
@@ -524,10 +575,10 @@ function CompareView({ original, current, tr }: { original: string; current: str
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div className="min-w-0">
           <h3 className="mb-2 text-sm font-semibold text-gray-800">{tr.compareBefore}</h3>
-          <div data-testid="compare-original" className={boxCls}>{original}</div>
+          <div data-testid="compare-original" className={boxCls}>{shownOriginal}</div>
         </div>
         <div className="min-w-0">
-          <h3 className="mb-2 text-sm font-semibold text-gray-800">{tr.compareAfter}</h3>
+          <h3 data-testid="compare-after-title" className="mb-2 text-sm font-semibold text-gray-800">{edited ? tr.compareAfterEdited : tr.compareAfter}</h3>
           <div data-testid="compare-optimized" className={boxCls}>
             {parts.map((p, i) => (p.added
               ? <mark key={i} data-testid="compare-added" className="rounded bg-yellow-200 px-0.5 text-gray-900">{p.text}</mark>
@@ -621,6 +672,21 @@ function RemoveButton({ label, ariaLabel, onClick, testId }: { label: string; ar
   );
 }
 
+/** Кнопка «Выше» / «Ниже» у записи опыта (R3-02). */
+function MoveButton({ dir, label, ariaLabel, onClick, disabled, testId }: {
+  dir: 'up' | 'down'; label: string; ariaLabel: string; onClick: () => void; disabled: boolean; testId: string;
+}) {
+  return (
+    <button type="button" data-testid={testId} onClick={onClick} disabled={disabled} aria-label={ariaLabel}
+      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:text-gray-400 disabled:hover:bg-transparent">
+      <svg className="w-4 h-4" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+        <path strokeLinecap="round" strokeLinejoin="round" d={dir === 'up' ? 'M5 15l7-7 7 7' : 'M19 9l-7 7-7-7'} />
+      </svg>
+      {label}
+    </button>
+  );
+}
+
 /**
  * Список через запятую (или с новой строки) из поля редактора. Пробел в конце не обрезается, иначе
  * нельзя допечатать навык из двух слов («Power BI»): лишние пробелы убираются при экспорте (cleanList).
@@ -655,7 +721,9 @@ function AutoTextarea({ value, onChange, minRows = 2, className = '', ...rest }:
   );
 }
 
-function ResumeEditor({ resume, onChange, tr }: { resume: OptimizedResume; onChange: (r: OptimizedResume) => void; tr: Tr }) {
+function ResumeEditor({ resume, onChange, tr, raiseToast = false }: {
+  resume: OptimizedResume; onChange: (r: OptimizedResume) => void; tr: Tr; raiseToast?: boolean;
+}) {
   // Последнее удаление можно отменить: случайно удалённое место работы не теряется (R2-01).
   // R2-08: запоминаем только удалённую запись и её место, а не снимок всего резюме, —
   // правки в других полях, сделанные после удаления, «Вернуть» не откатывает.
@@ -681,6 +749,17 @@ function ResumeEditor({ resume, onChange, tr }: { resume: OptimizedResume; onCha
     onChange({ ...resume, [undo.key]: list });
     setUndo(null);
     if (undoTimer.current) clearTimeout(undoTimer.current);
+  }
+  /** R3-02: поменять запись местами с соседней (добавленный проект можно поднять выше). */
+  function move(key: 'experience', idx: number, dir: -1 | 1) {
+    const list = [...resume[key]];
+    const to = idx + dir;
+    if (to < 0 || to >= list.length) return;
+    [list[idx], list[to]] = [list[to], list[idx]];
+    // отмена удаления помнит место записи — после перестановки оно уже не то, поэтому плашку убираем
+    setUndo(null);
+    if (undoTimer.current) clearTimeout(undoTimer.current);
+    onChange({ ...resume, [key]: list });
   }
   function updateContact<K extends keyof ContactInfo>(key: K, value: ContactInfo[K]) {
     updateField('contacts', { ...(resume.contacts ?? emptyContacts()), [key]: value });
@@ -744,12 +823,22 @@ function ResumeEditor({ resume, onChange, tr }: { resume: OptimizedResume; onCha
               <AutoTextarea value={exp.bullets.join('\n')} onChange={v => updateExperience(i, 'bullets', v.split('\n'))}
                 minRows={3} className="p-3" />
             </label>
-            <div className="flex justify-end">
+            <div className="flex flex-wrap items-center justify-end gap-1">
+              {resume.experience.length > 1 && (
+                <>
+                  <MoveButton dir="up" label={tr.moveUp} ariaLabel={tr.moveUpAria(nth(exp.title || exp.company, i))}
+                    disabled={i === 0} onClick={() => move('experience', i, -1)} testId={`move-experience-up-${i}`} />
+                  <MoveButton dir="down" label={tr.moveDown} ariaLabel={tr.moveDownAria(nth(exp.title || exp.company, i))}
+                    disabled={i === resume.experience.length - 1} onClick={() => move('experience', i, 1)} testId={`move-experience-down-${i}`} />
+                </>
+              )}
               <RemoveButton label={tr.remove} ariaLabel={`${tr.remove}: ${nth(exp.title || exp.company, i)}`}
                 onClick={() => removeAt('experience', i)} testId={`remove-experience-${i}`} />
             </div>
           </div>
         ))}
+        {/* R3-04: новичку — что ещё считается опытом */}
+        <p data-testid="experience-hint" className="mb-2 text-sm text-gray-600">{tr.experienceHint}</p>
         <AddButton label={tr.addExperience} testId="add-experience"
           onClick={() => updateField('experience', [...resume.experience, { ...emptyExp }])} />
       </section>
@@ -779,7 +868,17 @@ function ResumeEditor({ resume, onChange, tr }: { resume: OptimizedResume; onCha
         {resume.education.map((edu, i) => (
           <div key={i} data-testid="education-entry" className="mb-3 border border-gray-200 rounded-xl p-3 sm:p-4 space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {(['institution', 'degree', 'field', 'graduationDate'] as const).map(f => (
+              {/* R3-01: длинное название учебного заведения видно целиком: поле на всю ширину и растёт по тексту */}
+              {/* подпись отдельно от поля: иначе текст поля попадает в доступное имя */}
+              <div className="min-w-0 sm:col-span-2">
+                <label htmlFor={`education-institution-${i}`} className="block text-sm text-gray-700 mb-1">{eduLabels.institution}</label>
+                <AutoTextarea id={`education-institution-${i}`} value={edu.institution} minRows={1} className="block" data-testid={`education-institution-${i}`}
+                  onChange={v => {
+                    // перенос строки в названии не нужен: Enter не разрывает название в файле
+                    const ed = [...resume.education]; ed[i] = { ...ed[i], institution: v.replace(/\s*\n\s*/g, ' ') }; updateField('education', ed);
+                  }} />
+              </div>
+              {(['degree', 'field', 'graduationDate'] as const).map(f => (
                 <Field key={f} label={eduLabels[f]} value={edu[f]} onChange={v => {
                   const ed = [...resume.education]; ed[i] = { ...ed[i], [f]: v }; updateField('education', ed);
                 }} />
@@ -822,7 +921,7 @@ function ResumeEditor({ resume, onChange, tr }: { resume: OptimizedResume; onCha
 
       {undo && (
         <div data-testid="undo-remove" role="status" aria-live="polite"
-          className="fixed bottom-4 left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center gap-3 rounded-xl bg-gray-900 px-4 py-3 text-sm text-white shadow-lg">
+          className={`fixed ${raiseToast ? 'bottom-24 md:bottom-4' : 'bottom-4'} left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center gap-3 rounded-xl bg-gray-900 px-4 py-3 text-sm text-white shadow-lg`}>
           <span className="flex-1">{tr.removedNotice}</span>
           <button type="button" onClick={restore} className="font-semibold text-blue-200 underline hover:text-white">{tr.undo}</button>
         </div>
