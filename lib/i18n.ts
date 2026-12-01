@@ -205,3 +205,30 @@ export const t = {
 } as const;
 
 export type Translations = typeof t.en;
+
+/** Определить язык: сохранённый выбор → язык браузера (navigator.languages) → en. */
+export function isLang(v: unknown): v is Lang {
+  return v === 'en' || v === 'es' || v === 'fr' || v === 'ru';
+}
+
+export function detectLang(stored?: string | null, browserLangs?: readonly string[]): Lang {
+  if (isLang(stored)) return stored;
+  for (const l of browserLangs ?? []) {
+    const code = l.toLowerCase().split('-')[0];
+    if (isLang(code)) return code;
+    // Казахский, украинский, белорусский и т.п.: ближайший из поддерживаемых — русский
+    if (['kk', 'uk', 'be', 'ky', 'uz', 'tg', 'hy', 'az'].includes(code)) return 'ru';
+  }
+  return 'en';
+}
+
+/** Заголовки разделов в выгружаемом резюме (PDF/DOCX) — на языке резюме. */
+export const EXPORT_HEADINGS: Record<Lang, {
+  summary: string; experience: string; skills: string; education: string;
+  certifications: string; languages: string; resumeWord: string;
+}> = {
+  en: { summary: 'Professional Summary', experience: 'Experience', skills: 'Skills', education: 'Education', certifications: 'Certifications', languages: 'Languages', resumeWord: 'resume' },
+  es: { summary: 'Perfil profesional', experience: 'Experiencia', skills: 'Habilidades', education: 'Educación', certifications: 'Certificaciones', languages: 'Idiomas', resumeWord: 'CV' },
+  fr: { summary: 'Profil professionnel', experience: 'Expérience', skills: 'Compétences', education: 'Formation', certifications: 'Certifications', languages: 'Langues', resumeWord: 'CV' },
+  ru: { summary: 'Профиль', experience: 'Опыт работы', skills: 'Навыки', education: 'Образование', certifications: 'Сертификаты и курсы', languages: 'Языки', resumeWord: 'резюме' },
+};

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { buildDocx } from '@/lib/docx';
 import type { OptimizedResume } from '@/types/cv';
+import { exportFileName, exportLang } from '@/lib/resume-format';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -14,19 +15,26 @@ export async function OPTIONS() {
 
 export async function POST(req: NextRequest) {
   try {
-    const { resume, candidateName, format } = await req.json() as {
+    const { resume, candidateName, format, language } = await req.json() as {
       resume: OptimizedResume;
       candidateName?: string;
       format: 'pdf' | 'docx';
+      language?: string;
+    };
+    const lang = exportLang(language);
+    const disposition = (ext: 'pdf' | 'docx') => {
+      const name = exportFileName(resume, lang, ext);
+      const ascii = /^[\x20-\x7e]+$/.test(name) ? name : `resume.${ext}`;
+      return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`;
     };
 
     if (format === 'docx') {
-      const buffer = await buildDocx(resume, candidateName);
+      const buffer = await buildDocx(resume, candidateName, lang);
       return new NextResponse(new Uint8Array(buffer), {
         headers: {
           ...corsHeaders,
           'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-          'Content-Disposition': 'attachment; filename="optimized-resume.docx"',
+          'Content-Disposition': disposition('docx'),
         },
       });
     }
@@ -36,14 +44,14 @@ export async function POST(req: NextRequest) {
       const { ResumePDF } = await import('@/lib/pdf');
       const React = (await import('react')).default;
       /* eslint-disable @typescript-eslint/no-explicit-any */
-      const element = React.createElement(ResumePDF, { resume, candidateName }) as any;
+      const element = React.createElement(ResumePDF, { resume, candidateName, lang }) as any;
       /* eslint-enable @typescript-eslint/no-explicit-any */
       const buffer = await renderToBuffer(element);
       return new NextResponse(new Uint8Array(buffer as Buffer), {
         headers: {
           ...corsHeaders,
           'Content-Type': 'application/pdf',
-          'Content-Disposition': 'attachment; filename="optimized-resume.pdf"',
+          'Content-Disposition': disposition('pdf'),
         },
       });
     }

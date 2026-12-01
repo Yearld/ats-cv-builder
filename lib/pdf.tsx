@@ -1,4 +1,5 @@
 import React from 'react';
+import path from 'node:path';
 import {
   Document,
   Page,
@@ -8,15 +9,31 @@ import {
   Font,
 } from '@react-pdf/renderer';
 import type { OptimizedResume } from '@/types/cv';
+import { EXPORT_HEADINGS, type Lang } from './i18n';
+import {
+  cleanList, contactLine, dateRange, educationLine, experienceHeader, showSkillCategory,
+} from './resume-format';
+
+// Встроенный шрифт с кириллицей (Liberation Sans, SIL OFL 1.1, см. lib/fonts/LICENSE-OFL.txt).
+// Стандартная Helvetica в PDF — это WinAnsi без кириллицы: русский текст превращался в мусор (R1-01).
+// Файлы читаются с диска сервера; для serverless-сборки они включены через
+// experimental.outputFileTracingIncludes в next.config.mjs.
+export const PDF_FONT_FAMILY = 'ResumeSans';
+const FONT_DIR = path.join(process.cwd(), 'lib', 'fonts');
 
 Font.register({
-  family: 'Helvetica',
-  fonts: [],
+  family: PDF_FONT_FAMILY,
+  fonts: [
+    { src: path.join(FONT_DIR, 'LiberationSans-Regular.ttf'), fontWeight: 'normal' },
+    { src: path.join(FONT_DIR, 'LiberationSans-Bold.ttf'), fontWeight: 'bold' },
+  ],
 });
+// Не переносить слова по слогам: английские правила переноса ломают русские слова.
+Font.registerHyphenationCallback(word => [word]);
 
 const styles = StyleSheet.create({
   page: {
-    fontFamily: 'Helvetica',
+    fontFamily: PDF_FONT_FAMILY,
     fontSize: 10,
     paddingTop: 36,
     paddingBottom: 36,
@@ -25,12 +42,17 @@ const styles = StyleSheet.create({
   },
   name: {
     fontSize: 18,
-    fontFamily: 'Helvetica-Bold',
+    fontWeight: 'bold',
+    marginBottom: 4,
+  },
+  contacts: {
+    fontSize: 10,
+    color: '#333',
     marginBottom: 4,
   },
   sectionTitle: {
     fontSize: 11,
-    fontFamily: 'Helvetica-Bold',
+    fontWeight: 'bold',
     textTransform: 'uppercase',
     borderBottomWidth: 1,
     borderBottomColor: '#555',
@@ -53,58 +75,67 @@ const styles = StyleSheet.create({
   jobHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'flex-start',
     marginBottom: 2,
   },
+  // Длинная должность переносится внутри своей колонки, а не налезает на даты
   jobTitle: {
+    flex: 1,
     fontSize: 10,
-    fontFamily: 'Helvetica-Bold',
+    fontWeight: 'bold',
+    lineHeight: 1.4,
+    paddingRight: 8,
   },
   jobDates: {
+    flexShrink: 0,
     fontSize: 10,
+    lineHeight: 1.4,
     color: '#555',
   },
-  skillsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 4,
-    marginBottom: 2,
+  bold: {
+    fontWeight: 'bold',
   },
 });
 
 interface ResumePDFProps {
   resume: OptimizedResume;
   candidateName?: string;
+  lang?: Lang;
 }
 
-export function ResumePDF({ resume, candidateName }: ResumePDFProps) {
-  return (
-    <Document>
-      <Page size="A4" style={styles.page}>
-        {candidateName && <Text style={styles.name}>{candidateName}</Text>}
+export function ResumePDF({ resume, candidateName, lang = 'en' }: ResumePDFProps) {
+  const h = EXPORT_HEADINGS[lang] ?? EXPORT_HEADINGS.en;
+  const name = (resume.contacts?.fullName || candidateName || '').trim();
+  const contacts = contactLine(resume.contacts);
+  const experience = resume.experience ?? [];
+  const skills = (resume.skills ?? []).filter(g => cleanList(g.skills).length > 0);
+  const education = resume.education ?? [];
+  const certifications = cleanList(resume.certifications);
+  const languages = (resume.languages ?? []).filter(l => (l.language ?? '').trim());
 
-        {/* Professional Summary */}
-        {resume.professionalSummary && (
+  return (
+    <Document title={name || undefined} author={name || undefined} language={lang}>
+      <Page size="A4" style={styles.page}>
+        {name ? <Text style={styles.name}>{name}</Text> : null}
+        {contacts ? <Text style={styles.contacts}>{contacts}</Text> : null}
+
+        {resume.professionalSummary ? (
           <>
-            <Text style={styles.sectionTitle}>Professional Summary</Text>
+            <Text style={styles.sectionTitle}>{h.summary}</Text>
             <Text style={styles.text}>{resume.professionalSummary}</Text>
           </>
-        )}
+        ) : null}
 
-        {/* Experience */}
-        {resume.experience.length > 0 && (
+        {experience.length > 0 && (
           <>
-            <Text style={styles.sectionTitle}>Experience</Text>
-            {resume.experience.map((exp, i) => (
+            <Text style={styles.sectionTitle}>{h.experience}</Text>
+            {experience.map((exp, i) => (
               <View key={i} style={{ marginBottom: 8 }}>
-                <View style={styles.jobHeader}>
-                  <Text style={styles.jobTitle}>
-                    {exp.title} — {exp.company}
-                  </Text>
-                  <Text style={styles.jobDates}>
-                    {exp.startDate} – {exp.endDate}
-                  </Text>
+                <View style={styles.jobHeader} wrap={false}>
+                  <Text style={styles.jobTitle}>{experienceHeader(exp)}</Text>
+                  <Text style={styles.jobDates}>{dateRange(exp.startDate, exp.endDate)}</Text>
                 </View>
-                {exp.bullets.map((b, j) => (
+                {cleanList(exp.bullets).map((b, j) => (
                   <Text key={j} style={styles.bullet}>
                     • {b}
                   </Text>
@@ -114,43 +145,38 @@ export function ResumePDF({ resume, candidateName }: ResumePDFProps) {
           </>
         )}
 
-        {/* Skills */}
-        {resume.skills.length > 0 && (
+        {skills.length > 0 && (
           <>
-            <Text style={styles.sectionTitle}>Skills</Text>
-            {resume.skills.map((group, i) => (
+            <Text style={styles.sectionTitle}>{h.skills}</Text>
+            {skills.map((group, i) => (
               <View key={i} style={{ marginBottom: 4 }}>
                 <Text style={styles.text}>
-                  <Text style={{ fontFamily: 'Helvetica-Bold' }}>
-                    {group.category}:{' '}
-                  </Text>
-                  {group.skills.join(', ')}
+                  {showSkillCategory(group.category, lang) ? (
+                    <Text style={styles.bold}>{group.category.trim()}: </Text>
+                  ) : null}
+                  {cleanList(group.skills).join(', ')}
                 </Text>
               </View>
             ))}
           </>
         )}
 
-        {/* Education */}
-        {resume.education.length > 0 && (
+        {education.length > 0 && (
           <>
-            <Text style={styles.sectionTitle}>Education</Text>
-            {resume.education.map((edu, i) => (
-              <View key={i} style={styles.jobHeader}>
-                <Text style={styles.jobTitle}>
-                  {edu.degree} in {edu.field} — {edu.institution}
-                </Text>
+            <Text style={styles.sectionTitle}>{h.education}</Text>
+            {education.map((edu, i) => (
+              <View key={i} style={styles.jobHeader} wrap={false}>
+                <Text style={styles.jobTitle}>{educationLine(edu)}</Text>
                 <Text style={styles.jobDates}>{edu.graduationDate}</Text>
               </View>
             ))}
           </>
         )}
 
-        {/* Certifications */}
-        {resume.certifications.length > 0 && (
+        {certifications.length > 0 && (
           <>
-            <Text style={styles.sectionTitle}>Certifications</Text>
-            {resume.certifications.map((c, i) => (
+            <Text style={styles.sectionTitle}>{h.certifications}</Text>
+            {certifications.map((c, i) => (
               <Text key={i} style={styles.bullet}>
                 • {c}
               </Text>
@@ -158,13 +184,12 @@ export function ResumePDF({ resume, candidateName }: ResumePDFProps) {
           </>
         )}
 
-        {/* Languages */}
-        {resume.languages.length > 0 && (
+        {languages.length > 0 && (
           <>
-            <Text style={styles.sectionTitle}>Languages</Text>
-            {resume.languages.map((l, i) => (
+            <Text style={styles.sectionTitle}>{h.languages}</Text>
+            {languages.map((l, i) => (
               <Text key={i} style={styles.text}>
-                {l.language}: {l.proficiency}
+                {[l.language.trim(), (l.proficiency ?? '').trim()].filter(Boolean).join(': ')}
               </Text>
             ))}
           </>
