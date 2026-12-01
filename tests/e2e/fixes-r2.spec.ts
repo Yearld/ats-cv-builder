@@ -84,12 +84,15 @@ test('R1-26: «Под другую вакансию» сохраняет рез�
   await page.getByTestId('optimize-submit').click();
   await page.waitForURL(/\/result/);
 
-  // с правками: резюме переносится вместе с ними
+  // с правками: по умолчанию исходное резюме, версию с правками можно выбрать явно (R1-26, круг 2)
   await page.getByTestId('tab-resume').click();
   await page.getByTestId('contact-fullName').fill('Алия Сейткали-ПРАВКА');
   await page.getByTestId('new-vacancy').click();
   await page.waitForURL(u => !u.pathname.startsWith('/result'));
   await expect(page.getByTestId('reuse-notice')).toBeVisible();
+  await expect(page.getByTestId('reuse-original')).toBeChecked();
+  await expect(page.getByTestId('resume-file-name')).toHaveText('aliya-young.docx');
+  await page.getByTestId('reuse-edited').check();
   await expect(page.getByTestId('resume-text')).toHaveValue(/Алия Сейткали-ПРАВКА/);
   await expect(page.getByTestId('job-description')).toHaveValue('');
   await page.getByTestId('job-description').fill(vacancy('young-smm-junior'));

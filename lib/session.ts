@@ -5,16 +5,41 @@
 
 /** Черновик формы на главной (R1-26). */
 export const DRAFT_KEY = 'homeDraft';
-/** Исходный текст резюме для сравнения «было → стало» (R1-14). */
+/**
+ * Исходное резюме — то, что пользователь загрузил или вставил сам (R1-14, R1-26).
+ * Сравнение «было → стало» всегда идёт с ним. Когда новую вакансию отправляют с версией
+ * под прошлую вакансию, этот ключ не перезаписывается.
+ */
 export const SOURCE_KEY = 'sourceResume';
 /** Выбранный язык файла: { key: отпечаток pipelineResult, lang } (R2-06). */
 export const FILE_LANG_KEY = 'exportFileLang';
 /** Правки из редактора: { key: отпечаток pipelineResult, resume } (R1-27). */
 export const EDITED_KEY = 'editedResume';
 
+/** Исходное резюме: текст и откуда он взят (файл или вставленный текст). */
+export type OriginalResume = {
+  text: string;
+  fileName: string;
+  inputMode: 'file' | 'text';
+};
+
+/** Содержимое SOURCE_KEY. extra — текст дополнительных документов. */
+export type SourceData = Partial<OriginalResume> & { text: string; extra?: string };
+
+/**
+ * Выбор при «Под другую вакансию», если в редакторе были правки (R1-26):
+ * исходное резюме или версия под прошлую вакансию (job) вместе с правками (edited — её текст).
+ */
+export type ReuseChoice = {
+  original: OriginalResume;
+  edited: string;
+  job: string;
+};
+
 /**
  * Черновик формы: после «Назад» в браузере или «Под другую вакансию» резюме не нужно загружать заново.
- * reuse — форма заполнена кнопкой «Под другую вакансию» ('edited' — вместе с правками из редактора).
+ * reuse — форма заполнена кнопкой «Под другую вакансию»: 'plain' — исходное резюме, выбора нет;
+ * 'original' / 'edited' — что выбрано в reuseChoice.
  */
 export type Draft = {
   inputMode: 'file' | 'text';
@@ -22,7 +47,8 @@ export type Draft = {
   fileName: string;
   jobDescription: string;
   extraFiles: { name: string; text: string }[];
-  reuse?: 'plain' | 'edited';
+  reuse?: 'plain' | 'original' | 'edited';
+  reuseChoice?: ReuseChoice;
 };
 
 /** Ключи результата прошлой оптимизации (R2-07): очищаются при «Начать заново» и новой отправке. */

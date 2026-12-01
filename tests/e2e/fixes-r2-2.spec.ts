@@ -34,6 +34,77 @@ async function optimize(page: Page, resumeFile: string, vacancyId: string, lang 
 const sourceText = (page: Page) =>
   page.evaluate(() => JSON.parse(sessionStorage.getItem('sourceResume') || 'null')?.text as string | undefined);
 
+test('R1-26 (s1): исходное резюме не перезаписывается, сравнение — с ним; явный выбор «исходное / версия с правками»', async ({ page }) => {
+  await optimize(page, 'aliya-young.docx', 'young-smm-junior');
+  const original = await sourceText(page);
+  expect(original).toBeTruthy();
+  const firstJob = (await page.locator('h1 + p').first().innerText()).split(' · ')[0];
+
+  // правки под SMM: телефон и строка в профиле
+  await page.getByTestId('tab-resume').click();
+  await page.getByTestId('contact-phone').fill('+7 700 111 22 33');
+  await page.locator('#editor-summary').fill('Специально для SMM вакансии.');
+
+  await page.getByTestId('new-vacancy').click();
+  await page.waitForURL(u => !u.pathname.startsWith('/result'));
+  const notice = page.getByTestId('reuse-notice');
+  await expect(notice).toBeVisible();
+  // по умолчанию — исходное резюме (файл), подписи понятные
+  await expect(page.getByTestId('reuse-original')).toBeChecked();
+  await expect(page.getByTestId('reuse-edited')).not.toBeChecked();
+  await expect(notice).toContainText('Исходное резюме (aliya-young.docx)');
+  await expect(notice).toContainText(`Версия под прошлую вакансию «${firstJob}» с вашими правками`);
+  await expect(notice).toContainText('Сравнение «было → стало» всё равно будет с исходным резюме');
+  await expect(page.getByTestId('resume-file-name')).toHaveText('aliya-young.docx');
+  await expect(page.getByTestId('job-description')).toHaveValue('');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+
+  // выбор версии с правками: текст подставляется, выбор переживает перезагрузку
+  await page.getByTestId('reuse-edited').check();
+  await expect(page.getByTestId('resume-text')).toHaveValue(/Специально для SMM вакансии/);
+  await page.reload();
+  await expect(page.getByTestId('reuse-edited')).toBeChecked();
+  // и обратно к исходному
+  await page.getByTestId('reuse-original').check();
+  await expect(page.getByTestId('resume-file-name')).toHaveText('aliya-young.docx');
+  await page.getByTestId('reuse-edited').check();
+
+  await submit(page, 'young-data-intern');
+  // исходный текст не перезаписан версией под SMM
+  expect(await sourceText(page)).toBe(original);
+  await page.getByTestId('tab-resume').click();
+  await page.getByTestId('compare-toggle').click();
+  await expect(page.getByTestId('compare-view')).toContainText('Было: исходное резюме');
+  await expect(page.getByTestId('compare-original')).not.toContainText('Специально для SMM');
+  await expect(page.getByTestId('compare-original')).not.toContainText('+7 700 111 22 33');
+  // правка, которой не было в исходнике, снова подсвечивается
+  expect(await page.getByTestId('compare-added').allInnerTexts()).toContain('Специально');
+
+  // ещё раз «Под другую вакансию» без правок: снова исходный файл, а не адаптация
+  await page.getByTestId('new-vacancy').click();
+  await page.waitForURL(u => !u.pathname.startsWith('/result'));
+  await expect(page.getByTestId('reuse-notice')).toBeVisible();
+  await expect(page.getByTestId('reuse-original')).toHaveCount(0);
+  await expect(page.getByTestId('resume-file-name')).toHaveText('aliya-young.docx');
+  await submit(page, 'young-smm-junior');
+  expect(await sourceText(page)).toBe(original);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+});
+
+test('R1-26: новый файл после «Под другую вакансию» становится исходным', async ({ page }) => {
+  await optimize(page, 'aliya-young.docx', 'young-smm-junior');
+  await page.getByTestId('tab-resume').click();
+  await page.getByTestId('contact-phone').fill('+7 700 111 22 33');
+  await page.getByTestId('new-vacancy').click();
+  await page.waitForURL(u => !u.pathname.startsWith('/result'));
+  await page.getByTestId('reuse-edited').check();
+  await page.getByTestId('resume-text').fill('');
+  await expect(page.getByTestId('reuse-notice')).toHaveCount(0);
+  await page.getByTestId('resume-text').fill('Иван Иванов\nМенеджер по продажам, 2019–2024, ООО Ромашка');
+  await submit(page, 'young-smm-junior');
+  expect(await sourceText(page)).toContain('Иван Иванов');
+});
+
 test('R2-07: «Начать заново» удаляет правки и язык файла прошлого результата', async ({ page }) => {
   await optimize(page, 'aliya-young.docx', 'young-smm-junior');
   await page.getByTestId('tab-resume').click();

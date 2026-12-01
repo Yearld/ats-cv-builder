@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import Sidebar from '@/components/Sidebar';
 import Tutorial from '@/components/Tutorial';
 import { t, LANGUAGES, detectLang, type Lang } from '@/lib/i18n';
-import { DRAFT_KEY, RESULT_STATE_KEYS, SOURCE_KEY, readJSON, removeKeys, writeJSON, type Draft } from '@/lib/session';
+import { DRAFT_KEY, RESULT_STATE_KEYS, SOURCE_KEY, readJSON, removeKeys, writeJSON, type Draft, type ReuseChoice, type SourceData } from '@/lib/session';
 
 const MAX_EXTRA_FILES = 3;
 const ACCEPT = '.pdf,.docx,.png,.jpg,.jpeg';
@@ -28,6 +28,8 @@ export default function HomePage() {
   const [extraLoading, setExtraLoading] = useState(false);
   const [langOpen, setLangOpen] = useState(false);
   const [reuse, setReuse] = useState<Draft['reuse']>(undefined);
+  // R1-26: выбор «исходное резюме / версия под прошлую вакансию с правками»
+  const [reuseChoice, setReuseChoice] = useState<ReuseChoice | null>(null);
   const [draftReady, setDraftReady] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const extraRef = useRef<HTMLInputElement>(null);
@@ -56,6 +58,7 @@ export default function HomePage() {
         setJobDescription(d.jobDescription ?? '');
         setExtraFiles(Array.isArray(d.extraFiles) ? d.extraFiles : []);
         setReuse(d.reuse);
+        setReuseChoice(d.reuseChoice?.original && typeof d.reuseChoice.edited === 'string' ? d.reuseChoice : null);
       }
     }
     setDraftReady(true);
@@ -67,9 +70,33 @@ export default function HomePage() {
       inputMode, resumeText, jobDescription, extraFiles, reuse,
       // имя файла, который не удалось прочитать, не сохраняем
       fileName: fileError ? '' : fileName,
+      ...(reuseChoice ? { reuseChoice } : {}),
     };
     writeJSON(DRAFT_KEY, draft);
-  }, [draftReady, inputMode, resumeText, fileName, fileError, jobDescription, extraFiles, reuse]);
+  }, [draftReady, inputMode, resumeText, fileName, fileError, jobDescription, extraFiles, reuse, reuseChoice]);
+
+  /** R1-26: какое резюме взять для новой вакансии. */
+  function chooseReuse(which: 'original' | 'edited') {
+    if (!reuseChoice) return;
+    setFileError(false);
+    if (which === 'original') {
+      const o = reuseChoice.original;
+      setInputMode(o.inputMode === 'file' && o.fileName ? 'file' : 'text');
+      setResumeText(o.text);
+      setFileName(o.fileName);
+    } else {
+      setInputMode('text');
+      setResumeText(reuseChoice.edited);
+      setFileName('');
+    }
+    setReuse(which);
+  }
+
+  /** Резюме заменено новым (другой файл или пустое поле) — прошлое «исходное» больше не относится к делу. */
+  function forgetReuse() {
+    setReuse(undefined);
+    setReuseChoice(null);
+  }
 
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
 
@@ -98,7 +125,7 @@ export default function HomePage() {
     setFileName(file.name);
     setFileError(false);
     setFileLoading(true);
-    setReuse(undefined);
+    forgetReuse();
     setError('');
     try {
       const text = await parseFile(file);
@@ -164,9 +191,14 @@ export default function HomePage() {
       } catch {}
       sessionStorage.setItem('pipelineResult', JSON.stringify(data));
       sessionStorage.setItem('lang', lang);
-      // Исходный текст резюме — для сравнения «было → стало» на странице результата (R1-14).
+      // Исходное резюме — для сравнения «было → стало» на странице результата (R1-14).
+      // R1-26: если отправлена версия под прошлую вакансию, исходным остаётся то, что пользователь загрузил сам.
       // Хранится только в этой вкладке браузера.
-      writeJSON(SOURCE_KEY, { text: resumeText, extra: additionalContext });
+      const original = reuse === 'edited' && reuseChoice
+        ? reuseChoice.original
+        : { text: resumeText, fileName: inputMode === 'file' ? fileName : '', inputMode };
+      const source: SourceData = { ...original, extra: additionalContext };
+      writeJSON(SOURCE_KEY, source);
       // R2-07: правки и язык файла прошлого результата к новому не относятся
       removeKeys(RESULT_STATE_KEYS);
       router.push('/result');
@@ -241,7 +273,29 @@ export default function HomePage() {
             {/* Resume */}
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-2">{tr.yourResume}</label>
-              {reuse && resumeText.trim() && (
+              {reuseChoice ? (
+                <fieldset data-testid="reuse-notice" className="mb-3 bg-blue-50 border border-blue-200 rounded-lg p-3 text-blue-900 text-sm">
+                  <legend className="sr-only">{tr.reuseChoiceTitle}</legend>
+                  <p aria-hidden="true" className="font-semibold mb-2">{tr.reuseChoiceTitle}</p>
+                  {(['original', 'edited'] as const).map(which => (
+                    <label key={which} className="flex items-start gap-2 py-1 cursor-pointer">
+                      <input type="radio" name="reuse-choice" data-testid={`reuse-${which}`} className="mt-1 flex-shrink-0"
+                        checked={(reuse === 'edited' ? 'edited' : 'original') === which} onChange={() => chooseReuse(which)} />
+                      <span className="min-w-0 break-words">
+                        <span className="block font-medium">
+                          {which === 'original'
+                            ? tr.reuseOriginal(reuseChoice.original.fileName)
+                            : tr.reuseEdited(reuseChoice.job)}
+                        </span>
+                        <span className="block text-blue-800">
+                          {which === 'original' ? tr.reuseOriginalHint : tr.reuseEditedHint}
+                        </span>
+                      </span>
+                    </label>
+                  ))}
+                  <p className="mt-1">{tr.reuseNext}</p>
+                </fieldset>
+              ) : reuse && resumeText.trim() && (
                 <div data-testid="reuse-notice" role="status"
                   className="mb-3 bg-blue-50 border border-blue-200 rounded-lg p-3 text-blue-900 text-sm">
                   {reuse === 'edited' ? tr.reuseNoticeEdited : tr.reuseNotice}
@@ -285,7 +339,7 @@ export default function HomePage() {
                 </div>
               )}
               {inputMode === 'text' && (
-                <textarea data-testid="resume-text" value={resumeText} onChange={e => { setResumeText(e.target.value); if (!e.target.value.trim()) setReuse(undefined); }}
+                <textarea data-testid="resume-text" value={resumeText} onChange={e => { setResumeText(e.target.value); if (!e.target.value.trim()) forgetReuse(); }}
                   placeholder={tr.pasteResumePlaceholder} rows={8}
                   className="w-full border border-gray-300 rounded-xl p-3 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none" />
               )}

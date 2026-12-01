@@ -9,7 +9,7 @@ import { t, detectLang, isLang, LANGUAGES, type Lang } from '@/lib/i18n';
 import { emptyContacts, exportFileName, fingerprint, guessResumeLang, normalizeContacts, resumeToPlainText } from '@/lib/resume-format';
 import { pdfUnsupportedChars } from '@/lib/pdf-text';
 import { scoreTone, TONE_STYLE, type Tone } from '@/lib/score';
-import { DRAFT_KEY, EDITED_KEY, FILE_LANG_KEY, RESULT_STATE_KEYS, SOURCE_KEY, readJSON, removeKeys, writeJSON, type Draft } from '@/lib/session';
+import { DRAFT_KEY, EDITED_KEY, FILE_LANG_KEY, RESULT_STATE_KEYS, SOURCE_KEY, readJSON, removeKeys, writeJSON, type Draft, type OriginalResume, type SourceData } from '@/lib/session';
 
 type Tab = 'chance' | 'analysis' | 'ats' | 'gap' | 'resume' | 'scores';
 type Tr = (typeof t)[Lang];
@@ -71,24 +71,36 @@ export default function ResultPage() {
   }
 
   /**
-   * R1-26: «Под другую вакансию» — на главной остаётся резюме (с правками из редактора, если они были)
-   * и дополнительные документы, очищается только вакансия.
+   * R1-26: «Под другую вакансию» — на главной остаются резюме и дополнительные документы, очищается только вакансия.
+   * По умолчанию берётся исходное резюме (то, что пользователь загрузил сам). Если в редакторе были правки,
+   * на главной можно выбрать вместо него версию под эту вакансию вместе с правками.
    */
   function forAnotherVacancy() {
     const prev = readJSON<Draft>(DRAFT_KEY);
-    const source = readJSON<{ text: string }>(SOURCE_KEY);
-    const base: Draft = {
-      inputMode: prev?.inputMode ?? 'text',
-      resumeText: source?.text ?? prev?.resumeText ?? '',
-      fileName: prev?.fileName ?? '',
-      jobDescription: '',
-      extraFiles: prev?.extraFiles ?? [],
-      reuse: 'plain',
+    const source = readJSON<SourceData>(SOURCE_KEY);
+    const fileName = source ? (source.fileName ?? prev?.fileName ?? '') : (prev?.fileName ?? '');
+    const mode = source?.inputMode ?? prev?.inputMode ?? 'text';
+    const original: OriginalResume = {
+      text: source?.text ?? prev?.resumeText ?? '',
+      fileName,
+      // файл без имени показать нельзя — тогда показываем текст
+      inputMode: mode === 'file' && fileName ? 'file' : 'text',
     };
-    const draft: Draft = hasEdits && editableResume
-      ? { ...base, inputMode: 'text', fileName: '', resumeText: resumeToPlainText(editableResume, fileLang), reuse: 'edited' }
-      : base;
-    if (!draft.resumeText.trim()) draft.reuse = undefined;
+    const extraFiles = prev?.extraFiles ?? [];
+    const edited = hasEdits && editableResume ? resumeToPlainText(editableResume, fileLang) : '';
+    let draft: Draft;
+    if (original.text.trim()) {
+      draft = {
+        inputMode: original.inputMode, resumeText: original.text, fileName: original.fileName,
+        jobDescription: '', extraFiles, reuse: edited ? 'original' : 'plain',
+      };
+      if (edited) draft.reuseChoice = { original, edited, job: result?.jobAnalysis?.jobTitle ?? '' };
+    } else if (edited) {
+      // исходный текст недоступен (хранилище очищено) — остаётся только версия с правками
+      draft = { inputMode: 'text', resumeText: edited, fileName: '', jobDescription: '', extraFiles, reuse: 'edited' };
+    } else {
+      draft = { inputMode: original.inputMode, resumeText: '', fileName: '', jobDescription: '', extraFiles };
+    }
     writeJSON(DRAFT_KEY, draft);
     router.push('/');
   }
