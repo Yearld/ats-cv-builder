@@ -552,6 +552,40 @@ function RemoveButton({ label, ariaLabel, onClick, testId }: { label: string; ar
   );
 }
 
+/**
+ * Список через запятую (или с новой строки) из поля редактора. Пробел в конце не обрезается, иначе
+ * нельзя допечатать навык из двух слов («Power BI»): лишние пробелы убираются при экспорте (cleanList).
+ */
+function splitList(v: string): string[] {
+  return v.split(/\s*[,\n]\s*/);
+}
+
+/**
+ * Многострочное поле, которое растёт по содержимому (R2-03): длинный список навыков и все пункты
+ * достижений видны целиком, без прокрутки внутри поля.
+ */
+function AutoTextarea({ value, onChange, minRows = 2, className = '', ...rest }: {
+  value: string; onChange: (v: string) => void; minRows?: number; className?: string; id?: string; 'data-testid'?: string;
+}) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const fit = () => {
+      el.style.height = 'auto';
+      const border = el.offsetHeight - el.clientHeight;
+      el.style.height = `${el.scrollHeight + border}px`;
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [value]);
+  return (
+    <textarea ref={ref} value={value} rows={minRows} onChange={e => onChange(e.target.value)} {...rest}
+      className={`${inputCls} resize-none overflow-hidden ${className}`} />
+  );
+}
+
 function ResumeEditor({ resume, onChange, tr }: { resume: OptimizedResume; onChange: (r: OptimizedResume) => void; tr: Tr }) {
   // Последнее удаление можно отменить: случайно удалённое место работы не теряется (R2-01)
   const [undo, setUndo] = useState<OptimizedResume | null>(null);
@@ -610,15 +644,15 @@ function ResumeEditor({ resume, onChange, tr }: { resume: OptimizedResume; onCha
           <Field label={tr.fieldEmail} value={contacts.email} onChange={v => updateContact('email', v)} testId="contact-email" type="email" autoComplete="email" />
           <div className="sm:col-span-2">
             <Field label={tr.fieldLinks} value={contacts.links.join(', ')} testId="contact-links"
-              onChange={v => updateContact('links', v.split(',').map(s => s.trim()))} />
+              onChange={v => updateContact('links', splitList(v))} />
           </div>
         </div>
       </section>
 
       <div>
         <label className={sectionLabelCls} htmlFor="editor-summary">{tr.sectionSummary}</label>
-        <textarea id="editor-summary" value={resume.professionalSummary} onChange={e => updateField('professionalSummary', e.target.value)}
-          rows={4} className={`${inputCls} p-3 resize-y`} />
+        <AutoTextarea id="editor-summary" value={resume.professionalSummary} onChange={v => updateField('professionalSummary', v)}
+          minRows={3} className="p-3" />
       </div>
 
       <section data-testid="editor-experience">
@@ -632,8 +666,8 @@ function ResumeEditor({ resume, onChange, tr }: { resume: OptimizedResume; onCha
             </div>
             <label className="block">
               <span className="block text-sm text-gray-700 mb-1">{tr.fieldBullets}</span>
-              <textarea value={exp.bullets.join('\n')} onChange={e => updateExperience(i, 'bullets', e.target.value.split('\n'))}
-                rows={4} className={`${inputCls} p-3 resize-y`} />
+              <AutoTextarea value={exp.bullets.join('\n')} onChange={v => updateExperience(i, 'bullets', v.split('\n'))}
+                minRows={3} className="p-3" />
             </label>
             <div className="flex justify-end">
               <RemoveButton label={tr.remove} ariaLabel={`${tr.remove}: ${nth(exp.title || exp.company, i)}`}
@@ -650,8 +684,11 @@ function ResumeEditor({ resume, onChange, tr }: { resume: OptimizedResume; onCha
         {resume.skills.map((group, i) => (
           <div key={i} data-testid="skill-group" className="grid grid-cols-1 sm:grid-cols-[12rem_1fr_auto] gap-3 mb-3 sm:items-end">
             <Field label={tr.fieldSkillCategory} value={group.category} onChange={v => updateSkillGroup(i, 'category', v)} />
-            <Field label={tr.fieldSkillList} value={group.skills.join(', ')}
-              onChange={v => updateSkillGroup(i, 'skills', v.split(',').map(s => s.trim()))} />
+            <label className="block min-w-0">
+              <span className="block text-sm text-gray-700 mb-1">{tr.fieldSkillList}</span>
+              <AutoTextarea value={group.skills.join(', ')} minRows={1} data-testid={`skills-list-${i}`}
+                onChange={v => updateSkillGroup(i, 'skills', splitList(v))} />
+            </label>
             <div className="flex justify-end sm:pb-1">
               <RemoveButton label={tr.remove} ariaLabel={`${tr.remove}: ${nth(group.category, i)}`}
                 onClick={() => removeAt('skills', i)} testId={`remove-skills-${i}`} />
@@ -686,8 +723,8 @@ function ResumeEditor({ resume, onChange, tr }: { resume: OptimizedResume; onCha
       {/* Раздел показывается всегда, даже пустой: сертификат можно вписать вручную (R2-01) */}
       <div>
         <label className={sectionLabelCls} htmlFor="editor-certs">{tr.sectionCertifications}</label>
-        <textarea id="editor-certs" data-testid="editor-certs" value={resume.certifications.join('\n')} onChange={e => updateField('certifications', e.target.value.split('\n'))}
-          rows={3} className={`${inputCls} p-3 resize-y`} />
+        <AutoTextarea id="editor-certs" data-testid="editor-certs" value={resume.certifications.join('\n')}
+          onChange={v => updateField('certifications', v.split('\n'))} minRows={2} className="p-3" />
       </div>
 
       <section data-testid="editor-languages">

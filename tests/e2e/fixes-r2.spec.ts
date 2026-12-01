@@ -343,3 +343,26 @@ test('R2-02: крестик удаления доп. файла заметный
   await btn.click();
   await expect(btn).toHaveCount(0);
 });
+
+test('R2-03: навыки и достижения видны целиком (поля растут по тексту), навык из двух слов допечатывается', async ({ page }) => {
+  await optimize(page, 'viktor-senior.pdf', 'senior-logistics-head-ru');
+  await page.getByTestId('tab-resume').click();
+  const skills = page.getByTestId('skills-list-0');
+  await expect(skills).toHaveValue(/Excel/);
+  const fits = (sel: string) => page.locator(sel).evaluateAll(els =>
+    els.every(el => (el as HTMLTextAreaElement).scrollHeight <= (el as HTMLTextAreaElement).clientHeight + 1));
+  expect(await fits('[data-testid="skills-list-0"]')).toBe(true);
+  expect(await fits('[data-testid="experience-entry"] textarea')).toBe(true);
+  expect(await fits('#editor-summary')).toBe(true);
+  // длинный список пунктов: поле растёт
+  const bullets = page.getByTestId('experience-entry').first().locator('textarea');
+  const h1 = (await bullets.boundingBox())!.height;
+  await bullets.fill(Array.from({ length: 20 }, (_, i) => `Пункт достижения номер ${i + 1}`).join('\n'));
+  expect((await bullets.boundingBox())!.height).toBeGreaterThan(h1);
+  expect(await fits('[data-testid="experience-entry"] textarea')).toBe(true);
+  // навык из двух слов в конце списка
+  await skills.click();
+  await skills.press('ControlOrMeta+End');
+  await skills.pressSequentially(', Power BI');
+  await expect(skills).toHaveValue(/Excel, Power BI$/);
+});
