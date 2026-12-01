@@ -251,7 +251,7 @@ test('R2-14: пункты доверия — короткий заголовок
   await openHome(page, 'ru');
   const items = page.getByTestId('trust-headline');
   await expect(items).toHaveCount(3);
-  await expect(items.nth(0)).toContainText('Всё новое — на виду');
+  await expect(items.nth(0)).toContainText('Новые слова подсвечены');
   await expect(items.nth(1)).toContainText('Вы всё проверяете');
   await expect(items.nth(2)).toContainText('Не храним резюме');
   // подробности (изображения PNG/JPG) свёрнуты, но доступны

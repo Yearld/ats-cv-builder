@@ -186,12 +186,12 @@ export const t = {
     loadingElapsed: (time: string) => `Elapsed: ${time}`,
     // R2-14: короткие пункты доверия, подробности под «Подробнее»
     trustTitles: [
-      "Everything new is visible",
+      "New words are highlighted",
       "You check everything",
       "We do not store your resume",
     ],
     trustLines: [
-      "The AI works with the facts from your resume; words that were not there are highlighted for you to check.",
+      "The AI uses the facts from your resume and highlights new words in the before → after comparison.",
       "Edit any field before downloading.",
       "Processed by Anthropic's AI (Claude), not saved on our server.",
     ],
@@ -373,12 +373,12 @@ export const t = {
     loadingStagesNote: "Los pasos se muestran de forma aproximada.",
     loadingElapsed: (time: string) => `Tiempo: ${time}`,
     trustTitles: [
-      "Todo lo nuevo, a la vista",
+      "Resaltamos las palabras nuevas",
       "Tú lo revisas todo",
       "No guardamos tu currículum",
     ],
     trustLines: [
-      "La IA trabaja con los datos de tu currículum; las palabras que no estaban se resaltan para que las revises.",
+      "La IA usa los datos de tu currículum y resalta las palabras nuevas en la comparación «antes → después».",
       "Edita cualquier campo antes de descargar.",
       "Lo procesa la IA de Anthropic (Claude); no se guarda en nuestro servidor.",
     ],
@@ -557,12 +557,12 @@ export const t = {
     loadingStagesNote: "Les étapes sont indiquées de façon approximative.",
     loadingElapsed: (time: string) => `Temps écoulé : ${time}`,
     trustTitles: [
-      "Tout ce qui est nouveau est visible",
+      "Les mots nouveaux sont surlignés",
       "Vous vérifiez tout",
       "Nous ne conservons pas votre CV",
     ],
     trustLines: [
-      "L'IA travaille avec les faits de votre CV ; les mots qui n'y étaient pas sont surlignés pour que vous les vérifiiez.",
+      "L'IA reprend les faits de votre CV et surligne les mots nouveaux dans la comparaison « avant → après ».",
       "Modifiez n'importe quel champ avant le téléchargement.",
       "Traité par l'IA d'Anthropic (Claude), non enregistré sur notre serveur.",
     ],
@@ -751,12 +751,12 @@ export const t = {
     loadingStagesNote: "Этапы показаны примерно.",
     loadingElapsed: (time: string) => `Прошло: ${time}`,
     trustTitles: [
-      "Всё новое — на виду",
+      "Новые слова подсвечены",
       "Вы всё проверяете",
       "Не храним резюме",
     ],
     trustLines: [
-      "ИИ работает с фактами из вашего резюме, а слова, которых там не было, подсвечиваются для проверки.",
+      "ИИ берёт факты из вашего резюме, а новые слова подсвечивает в сравнении «было → стало».",
       "Любое поле можно поправить перед скачиванием.",
       "Обрабатывает ИИ Anthropic (Claude), на нашем сервере резюме не сохраняется.",
     ],
