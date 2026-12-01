@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Sidebar from '@/components/Sidebar';
 import Tutorial from '@/components/Tutorial';
-import { t, LANGUAGES, type Lang } from '@/lib/i18n';
+import { t, LANGUAGES, detectLang, type Lang } from '@/lib/i18n';
 
 const MAX_EXTRA_FILES = 3;
 const ACCEPT = '.pdf,.docx,.png,.jpg,.jpeg';
@@ -17,6 +17,9 @@ export default function HomePage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [fileName, setFileName] = useState('');
+  const [fileError, setFileError] = useState(false);
+  const [fileLoading, setFileLoading] = useState(false);
+  const [extraError, setExtraError] = useState('');
   const [inputMode, setInputMode] = useState<'file' | 'text'>('file');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [showTutorial, setShowTutorial] = useState(false);
@@ -37,10 +40,12 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
-    const storedLang = localStorage.getItem('lang') as Lang | null;
-    if (storedLang && ['en', 'es', 'fr', 'ru'].includes(storedLang)) setLang(storedLang);
+    // Первый визит: язык браузера (ru-RU → русский), дальше — сохранённый выбор (R1-05)
+    setLang(detectLang(localStorage.getItem('lang'), navigator.languages));
     if (!localStorage.getItem('tutorialSeen')) setShowTutorial(true);
   }, []);
+
+  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
 
   function changeLang(l: Lang) {
     setLang(l);
@@ -65,12 +70,22 @@ export default function HomePage() {
     const file = e.target.files?.[0];
     if (!file) return;
     setFileName(file.name);
+    setFileError(false);
+    setFileLoading(true);
     setError('');
     try {
       const text = await parseFile(file);
+      if (!text.trim()) throw new Error('empty text');
       setResumeText(text);
     } catch (err) {
-      setError(`Failed to parse file: ${err instanceof Error ? err.message : 'Network error'}`);
+      // Ошибку показываем прямо под полем загрузки и на языке интерфейса (R1-07);
+      // текст предыдущего файла не оставляем, чтобы не отправить не то резюме.
+      console.warn('Resume parse failed:', err);
+      setResumeText('');
+      setFileError(true);
+    } finally {
+      setFileLoading(false);
+      if (fileRef.current) fileRef.current.value = '';
     }
   }
 
@@ -80,7 +95,7 @@ export default function HomePage() {
     const remaining = MAX_EXTRA_FILES - extraFiles.length;
     const toProcess = files.slice(0, remaining);
     setExtraLoading(true);
-    setError('');
+    setExtraError('');
     try {
       const results = await Promise.all(toProcess.map(async f => ({
         name: f.name,
@@ -88,7 +103,8 @@ export default function HomePage() {
       })));
       setExtraFiles(prev => [...prev, ...results]);
     } catch (err) {
-      setError(`Failed to parse additional file: ${err instanceof Error ? err.message : 'Network error'}`);
+      console.warn('Additional file parse failed:', err);
+      setExtraError(tr.extraFileParseError);
     } finally {
       setExtraLoading(false);
       if (extraRef.current) extraRef.current.value = '';
@@ -175,7 +191,7 @@ export default function HomePage() {
 
         <div className="w-full max-w-2xl mt-16">
           <h1 className="text-3xl font-bold text-gray-900 mb-2 text-center">{tr.appName}</h1>
-          <p className="text-gray-500 text-center mb-8 text-sm">{tr.appTagline}</p>
+          <p className="text-gray-600 text-center mb-8 text-base">{tr.appTagline}</p>
 
           <form onSubmit={handleSubmit} className="space-y-6 bg-white rounded-2xl shadow-sm border border-gray-200 p-6">
             {/* Resume */}
@@ -194,18 +210,31 @@ export default function HomePage() {
 
               {inputMode === 'file' ? (
                 <div onClick={() => fileRef.current?.click()}
-                  className="border-2 border-dashed border-gray-300 rounded-xl p-8 text-center cursor-pointer hover:border-blue-400 hover:bg-blue-50 transition-colors">
+                  className={`border-2 border-dashed rounded-xl p-8 text-center cursor-pointer hover:border-blue-400 hover:bg-blue-50 transition-colors ${fileError ? 'border-red-300' : 'border-gray-300'}`}>
                   <input ref={fileRef} data-testid="resume-file" type="file" accept={ACCEPT} className="hidden" onChange={handleFileUpload} />
                   {fileName ? (
-                    <p className="text-blue-600 font-medium">{fileName}</p>
+                    <>
+                      <p data-testid="resume-file-name"
+                        className={`font-medium break-all ${fileError ? 'text-red-700 line-through' : fileLoading ? 'text-gray-600' : 'text-blue-700'}`}>
+                        {fileName}
+                      </p>
+                      <p className="text-gray-600 text-sm mt-1">{fileLoading ? tr.fileReading : tr.fileChange}</p>
+                    </>
                   ) : (
                     <>
-                      <p className="text-gray-500 text-sm">{tr.uploadHint}</p>
-                      <p className="text-gray-400 text-xs mt-1">{tr.uploadSize}</p>
+                      <p className="text-gray-700 text-sm">{tr.uploadHint}</p>
+                      <p className="text-gray-600 text-sm mt-1">{tr.uploadSize}</p>
                     </>
                   )}
                 </div>
-              ) : (
+              ) : null}
+              {inputMode === 'file' && fileError && (
+                <div data-testid="resume-file-error" role="alert"
+                  className="mt-2 bg-red-50 border border-red-200 rounded-lg p-3 text-red-800 text-sm">
+                  {tr.fileParseError}
+                </div>
+              )}
+              {inputMode === 'text' && (
                 <textarea data-testid="resume-text" value={resumeText} onChange={e => setResumeText(e.target.value)}
                   placeholder={tr.pasteResumePlaceholder} rows={8}
                   className="w-full border border-gray-300 rounded-xl p-3 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none" />
@@ -215,7 +244,7 @@ export default function HomePage() {
             {/* Job description */}
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-1">{tr.jobDescription}</label>
-              <p className="text-xs text-gray-400 mb-2">{tr.jobDescHint}</p>
+              <p className="text-sm text-gray-600 mb-2">{tr.jobDescHint}</p>
               <textarea data-testid="job-description" value={jobDescription} onChange={e => setJobDescription(e.target.value)}
                 placeholder={tr.jobDescPlaceholder} rows={8}
                 className="w-full border border-gray-300 rounded-xl p-3 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none" />
@@ -224,7 +253,7 @@ export default function HomePage() {
             {/* Additional files */}
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-1">{tr.additionalFiles}</label>
-              <p className="text-xs text-gray-400 mb-3">{tr.additionalFilesHint}</p>
+              <p className="text-sm text-gray-600 mb-3">{tr.additionalFilesHint}</p>
 
               {extraFiles.map((f, i) => (
                 <div key={i} className="flex items-center gap-2 bg-gray-50 rounded-lg px-3 py-2 mb-2">
@@ -255,6 +284,12 @@ export default function HomePage() {
                   )}
                   {tr.addFile} ({extraFiles.length}/{MAX_EXTRA_FILES})
                 </button>
+              )}
+              {extraError && (
+                <div data-testid="extra-file-error" role="alert"
+                  className="mt-2 bg-red-50 border border-red-200 rounded-lg p-3 text-red-800 text-sm">
+                  {extraError}
+                </div>
               )}
             </div>
 
