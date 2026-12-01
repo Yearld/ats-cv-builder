@@ -170,6 +170,7 @@ export const t = {
     removeFile: "Remove file",
     downloadTitle: "Done editing? Download your resume",
     fileLanguage: "File language:",
+    fileLanguageHint: "Changes section headings and the file name. The resume text is not translated.",
   },
   es: {
     appName: 'ATS CV Builder',
@@ -324,6 +325,7 @@ export const t = {
     removeFile: "Quitar archivo",
     downloadTitle: "¿Terminaste? Descarga tu currículum",
     fileLanguage: "Idioma del archivo:",
+    fileLanguageHint: "Cambia los títulos de las secciones y el nombre del archivo. El texto del currículum no se traduce.",
   },
   fr: {
     appName: 'ATS CV Builder',
@@ -478,6 +480,7 @@ export const t = {
     removeFile: "Retirer le fichier",
     downloadTitle: "Terminé ? Téléchargez votre CV",
     fileLanguage: "Langue du fichier :",
+    fileLanguageHint: "Change les titres des sections et le nom du fichier. Le texte du CV n'est pas traduit.",
   },
   ru: {
     appName: 'ATS CV Builder',
@@ -642,6 +645,7 @@ export const t = {
     removeFile: "Убрать файл",
     downloadTitle: "Готово? Скачайте резюме",
     fileLanguage: "Язык файла:",
+    fileLanguageHint: "Меняются заголовки разделов и имя файла. Текст резюме не переводится.",
   },
 } as const;
 

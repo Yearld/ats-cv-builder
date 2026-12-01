@@ -146,14 +146,19 @@ export default function ResultPage() {
     }
   }
 
+  // R2-09: подпись честно говорит, что меняется (заголовки и имя файла), а что нет (текст не переводится)
   const fileLangSelect = (testId: string) => (
-    <label className="flex items-center gap-2 text-sm text-gray-700">
-      <span>{tr.fileLanguage}</span>
-      <select data-testid={testId} value={fileLang} onChange={e => isLang(e.target.value) && changeFileLang(e.target.value)}
-        className="rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500">
-        {LANGUAGES.map(l => <option key={l.code} value={l.code}>{l.label}</option>)}
-      </select>
-    </label>
+    <div className="flex flex-col gap-1 md:items-end">
+      <label className="flex items-center gap-2 text-sm text-gray-700">
+        <span>{tr.fileLanguage}</span>
+        <select data-testid={testId} value={fileLang} onChange={e => isLang(e.target.value) && changeFileLang(e.target.value)}
+          aria-describedby={`${testId}-hint`}
+          className="rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500">
+          {LANGUAGES.map(l => <option key={l.code} value={l.code}>{l.label}</option>)}
+        </select>
+      </label>
+      <p id={`${testId}-hint`} data-testid={`${testId}-hint`} className="text-sm text-gray-600 md:text-right">{tr.fileLanguageHint}</p>
+    </div>
   );
 
   const noticeBox = exportNotice && (

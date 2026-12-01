@@ -62,3 +62,17 @@ test('R2-08: «Вернуть» восстанавливает только уд
   await expect(page.locator('#editor-summary')).toHaveValue('ПРОМЕЖУТОЧНАЯ ПРАВКА');
   await expect(page.getByTestId('experience-entry')).toHaveCount(count);
 });
+
+test('R2-09: у «Языка файла» подпись, что текст не переводится (4 языка)', async ({ page }) => {
+  for (const l of ['en', 'es', 'fr', 'ru'] as const) {
+    expect(t[l].fileLanguageHint.length).toBeGreaterThan(20);
+  }
+  expect(t.ru.fileLanguageHint).toContain('не переводится');
+  expect(t.en.fileLanguageHint).toContain('not translated');
+  await optimize(page, 'viktor-senior.pdf', 'senior-logistics-head-ru');
+  await expect(page.getByTestId('export-lang-hint')).toHaveText(t.ru.fileLanguageHint);
+  await expect(page.getByTestId('export-lang')).toHaveAttribute('aria-describedby', 'export-lang-hint');
+  await page.getByTestId('tab-resume').click();
+  await expect(page.getByTestId('export-lang-bottom-hint')).toHaveText(t.ru.fileLanguageHint);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+});
