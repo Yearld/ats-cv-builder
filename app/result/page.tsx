@@ -111,7 +111,7 @@ export default function ResultPage() {
           {/* Header: на телефоне кнопки уходят во вторую строку, чтобы не перекрывать заголовок */}
           <div className="flex flex-col gap-3 mb-6 sm:flex-row sm:items-center">
             <div className="flex items-center gap-3 flex-1 min-w-0">
-              <button onClick={() => setSidebarOpen(true)} aria-label={tr.howToUse}
+              <button onClick={() => setSidebarOpen(true)} aria-label={tr.openMenu}
                 className="w-9 h-9 bg-white rounded-xl shadow-sm border border-gray-200 flex items-center justify-center hover:bg-gray-50 flex-shrink-0">
                 <svg className="w-4 h-4 text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
@@ -146,7 +146,7 @@ export default function ResultPage() {
                 exportNotice.ok ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800'
               }`}>
               <span className="flex-1 break-words">{exportNotice.text}</span>
-              <button onClick={() => setExportNotice(null)} aria-label="×" className="opacity-60 hover:opacity-100">×</button>
+              <button onClick={() => setExportNotice(null)} aria-label={tr.closeNotice} className="opacity-60 hover:opacity-100"><span aria-hidden="true">×</span></button>
             </div>
           )}
 

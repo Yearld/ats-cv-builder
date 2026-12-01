@@ -152,6 +152,7 @@ export default function HomePage() {
         <div className="fixed top-4 left-4 right-4 z-30 flex items-center justify-between">
           <button
             onClick={() => setSidebarOpen(true)}
+            aria-label={tr.openMenu}
             className="w-10 h-10 bg-white rounded-xl shadow-sm border border-gray-200 flex items-center justify-center hover:bg-gray-50"
           >
             <svg className="w-5 h-5 text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
